@@ -15,6 +15,15 @@ class high_res():
         self.value = value & 0xFFFF
 
 
+    def set_high(self,value):
+        value = value & 0xFF        
+        self.value = (self.value & 0xFF00) + (value << 8)
+
+    def set_low(self,value):
+        value = value & 0xFF        
+        self.value = (self.value & 0x00FF) + value
+
+
     def increment(self,value):
         if self.value + value > 0xFFFF:
             self.value = 0xFFFF          
@@ -29,20 +38,23 @@ class high_res():
             
     
     def get_high(self):
-        return self.value >> 8 
+        return int(self.value) >> 8 
     
     def get_low(self):
-        return self.value & 0x00FF 
+        return int(self.value) & 0x00FF 
 
     def get(self):
-        return self.value
+        return int(self.value)
         
 
 
 def mh_pan_tilt(dmxdev,cv, pan = 127,pan_high = 127,tilt = 127,tilt_high = 127):
      
     cv[0] = pan
+    cv[1] = pan_high
+
     cv[2] = tilt
+    cv[3] = tilt_high
    
     sent = dmxdev.send_multi_value(1, cv)
 
@@ -102,6 +114,7 @@ def dmx_process(a):
     dmx_zoom = 0
 
     cv = [0 for v in range(0, 512)]
+    cv[4]=127 #XY_Speed 
 
     light_on = False 
 
@@ -112,6 +125,9 @@ def dmx_process(a):
     pan_value.set_high(127)
 
 
+    middle_position=127 
+    threshold_high= middle_position + 10
+    threshold_low= middle_position - 10   
 
     
     # Create an instance of the DMX controller and open it    
@@ -139,34 +155,18 @@ def dmx_process(a):
         BTN_TR = a[9]
 
 
-        if ABS_Y > (127+10):
-            if  (dmx_tilt + int((ABS_Y - 137)*0.05))  >  255:
-                dmx_tilt=255 
-            else:
-                dmx_tilt += int((ABS_Y - 137)*0.05)              
-           
+        if ABS_Y > (threshold_high):
+            tilt_value.decrement((   ABS_Y - threshold_high)*2)
+   
+        if ABS_Y < (threshold_low):
+            tilt_value.increment(( threshold_low - ABS_Y)*2)
 
-        if ABS_Y < (127-10):
-            if (dmx_tilt - int((117 - ABS_Y)*0.05))  <= 0:
-                dmx_tilt=0 
-            else: 
-                dmx_tilt = dmx_tilt - int((117 - ABS_Y)*0.05)
-            
+        if ABS_Z > (threshold_high):
+            pan_value.decrement((( (ABS_Z - threshold_high) *  (ABS_Z - threshold_high) )*0.07 +0.25))                 
+ 
+        if ABS_Z < (threshold_low):
+            pan_value.increment((( threshold_low - ABS_Z)* (threshold_low - ABS_Z)*0.07 + 0.25))
 
-        if ABS_Z > (127+10):
-            if  (dmx_pan + int((ABS_Z - 137)*0.05))  >  255:
-                dmx_pan=255 
-            else:
-                dmx_pan += int((ABS_Z - 137)*0.05)              
-          
-
-        if ABS_Z < (127-10):
-            if (dmx_pan - int((117 - ABS_Z)*0.05))  <= 0:
-                dmx_pan=0 
-            else: 
-                dmx_pan = dmx_pan - int((117 - ABS_Z)*0.05)
-
-        
         if ABS_RY > (127+10):
             dmx_zoom = dmx_zoom + int((ABS_RY - 137)*0.2)              
             dmx_zoom = min(dmx_zoom,255)           
@@ -179,7 +179,7 @@ def dmx_process(a):
         if a[8] > 0:
             a[8] = 0
             if light_on == False:
-                cv[7] = 100
+                cv[7] = 255
                 cv[12] = 255
                 light_on = True
             
@@ -189,11 +189,11 @@ def dmx_process(a):
                 light_on = False
 
         cv[5] = dmx_zoom
-        #cv[6] = dmx_zoom  
-        mh_pan_tilt(dmxdev = dmxdev,cv=cv,pan = dmx_pan,pan_high = 127,tilt = dmx_tilt,tilt_high = 127) 
+
+        mh_pan_tilt(dmxdev = dmxdev,cv=cv,pan = pan_value.get_high(),pan_high = pan_value.get_low(),tilt = tilt_value.get_high(),tilt_high = tilt_value.get_low()) 
         
         
-        sleep(0.2)
+        sleep(0.1)
  
 
 if __name__ == '__main__':
