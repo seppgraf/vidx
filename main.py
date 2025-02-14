@@ -156,16 +156,23 @@ def dmx_process(a):
 
 
         if ABS_Y > (threshold_high):
-            tilt_value.decrement((   ABS_Y - threshold_high)*2)
+            None
+            tilt_value.decrement(((   (ABS_Y - threshold_high) *  (ABS_Y - threshold_high))* 0.05 + 0.1))
+            #tilt_value.decrement((   ABS_Y - threshold_high)*2)
    
         if ABS_Y < (threshold_low):
-            tilt_value.increment(( threshold_low - ABS_Y)*2)
+            None
+            tilt_value.increment((( ( threshold_low - ABS_Y)*( threshold_low - ABS_Y))*0.05 + 0.1))
+            #tilt_value.increment(( threshold_low - ABS_Y)*2)
 
         if ABS_Z > (threshold_high):
-            pan_value.decrement((( (ABS_Z - threshold_high) *  (ABS_Z - threshold_high) )*0.07 +0.25))                 
+            step = ABS_Z - threshold_high
+            pan_value.increment(( step * step) *0.05 + 0.1)
+                         
  
         if ABS_Z < (threshold_low):
-            pan_value.increment((( threshold_low - ABS_Z)* (threshold_low - ABS_Z)*0.07 + 0.25))
+            step = threshold_low - ABS_Z
+            pan_value.decrement(( step *  step )*0.05 +0.1)                
 
         if ABS_RY > (127+10):
             dmx_zoom = dmx_zoom + int((ABS_RY - 137)*0.2)              
@@ -214,4 +221,4 @@ if __name__ == '__main__':
     p_input.join()
     p_dmx.join()
   
-    print(shared_array[:])
+    print(shared_array[:]) 
