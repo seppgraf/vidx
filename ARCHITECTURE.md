@@ -35,16 +35,18 @@ VIDX follows a **Multi-Process Architecture** pattern, specifically implementing
 
 **Key Functions**:
 - Reads events from Linux input device (`/dev/input/event4`)
-- Monitors absolute axis movements (ABS_Y, ABS_Z, ABS_RY, ABS_RZ)
+- Monitors absolute axis movements (event codes 0, 1, 4, 5)
 - Monitors button presses (BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST, BTN_TL, BTN_TR)
 - Writes normalized values to shared memory array
 
 **Input Mappings**:
-- `ABS_Y` (index 0): Vertical left stick → Tilt control
-- `ABS_Z` (index 1): Horizontal left stick → Pan control
-- `ABS_RY` (index 2): Vertical right stick → Zoom control
-- `ABS_RZ` (index 3): Horizontal right stick (reserved)
+- Event code 1 (labeled ABS_Y in code) → Array index 0 → Tilt control
+- Event code 0 (labeled ABS_Z in code) → Array index 1 → Pan control  
+- Event code 4 (labeled ABS_RY in code) → Array index 2 → Zoom control
+- Event code 5 (labeled ABS_RZ in code) → Array index 3 → Reserved/unused
 - Buttons (indices 4-9): Various control functions including light on/off toggle
+
+**Note**: The event code labels in the source code may not match standard evdev naming conventions. Event codes 0 and 1 are typically ABS_X and ABS_Y respectively.
 
 #### DMX Process (`dmx_process`)
 **Responsibility**: Generate and transmit DMX control signals
@@ -219,13 +221,13 @@ The system controls a Moving Head fixture using the following DMX channel layout
 
 | Channel | Function | Source | Range | Notes |
 |---------|----------|--------|-------|-------|
-| 1 | Pan (Coarse) | Left stick X | 0-255 | Primary pan control |
+| 1 | Pan (Coarse) | Event code 0 (array[1]) | 0-255 | Labeled ABS_Z in code |
 | 2 | Pan (Fine) | - | 127 | Fixed, not used |
-| 3 | Tilt (Coarse) | Left stick Y | 0-255 | Primary tilt control |
+| 3 | Tilt (Coarse) | Event code 1 (array[0]) | 0-255 | Labeled ABS_Y in code |
 | 4 | Tilt (Fine) | - | 127 | Fixed, not used |
-| 6 | Zoom | Right stick Y | 0-255 | Zoom in/out |
-| 8 | Dimmer | Button toggle | 0/100 | Light intensity |
-| 13 | Shutter/Strobe | Button toggle | 0/255 | Shutter open/close |
+| 6 | Zoom | Event code 4 (array[2]) | 0-255 | Labeled ABS_RY in code |
+| 8 | Dimmer | Button toggle (BTN_TL) | 0/100 | Light intensity |
+| 13 | Shutter/Strobe | Button toggle (BTN_TL) | 0/255 | Shutter open/close |
 
 ## 6. Control Algorithm
 
