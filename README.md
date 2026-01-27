@@ -1,6 +1,6 @@
 # vidx
 
-**vidx** (Virtual Input Device for X) is a Linux-based driver that enables intuitive control of DMX Moving Head lighting fixtures using a game controller (e.g., PS4 DualShock). It translates joystick movements into DMX control signals, converting relative joystick positions into movement speed for smooth, natural control of professional lighting equipment.
+**vidx** (Virtual Input Device for X) is a Python-based Linux driver that enables intuitive control of DMX Moving Head lighting fixtures using a game controller (e.g., PS4 DualShock). It translates joystick movements into DMX control signals, converting relative joystick positions into movement speed for smooth, natural control of professional lighting equipment.
 
 ## Overview
 
@@ -9,8 +9,6 @@ vidx bridges the gap between gaming controllers and professional lighting contro
 - Converting joystick positions to velocity-based movement commands
 - Sending real-time DMX signals to control Moving Head fixtures (Pan, Tilt, Zoom)
 - Supporting additional controls like light on/off toggles
-
-Perfect for live performances, DJ setups, or anyone wanting hands-on control of DMX lighting with intuitive joystick control.
 
 ## Prerequisites
 
