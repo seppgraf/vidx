@@ -73,7 +73,7 @@ VIDX follows a **Multi-Process Architecture** pattern, specifically implementing
 - Safe increment/decrement with bounds checking
 - Conversion methods to extract high/low bytes for DMX transmission
 
-**Note**: Currently defined but not actively used in the main control loop (commented out in original implementation)
+**Implementation Status**: The class is defined and instantiated in the DMX process (lines 108-112), but contains a bug: the code attempts to call a non-existent `set_high()` method. The class only provides `get_high()` and `get_low()` methods but no setter methods. This would cause a runtime error. As a result, the high-resolution tracking is not currently functional in the implementation.
 
 ### 3.2 Data Flow
 
