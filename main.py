@@ -84,7 +84,6 @@ def input_process(a):
         
         if event.type == ecodes.EV_KEY:
 
-
             absevent = categorize(event)
             print(absevent) 
             if absevent.event.code==304: #BTN_SOUTH:                
@@ -104,7 +103,7 @@ def input_process(a):
                     a[8]= 1
 
             if absevent.event.code==311: #BTN_TR:
-                if absevent.event.value > 0:
+                if absevent.event.value == 1:
                     a[9]= 1
 
 def dmx_process(a):
@@ -117,6 +116,8 @@ def dmx_process(a):
     cv[4]=127 #XY_Speed 
 
     light_on = False 
+    effect_on = False
+    red_on = False
 
     tilt_value = high_res()
     pan_value = high_res()
@@ -187,14 +188,55 @@ def dmx_process(a):
             a[8] = 0
             if light_on == False:
                 cv[7] = 255
+                #cv[9]= 180
+                #cv[10]= 150
+                #cv[11]= 0
                 cv[12] = 255
+                
                 light_on = True
             
             elif light_on == True:
-                cv[7] = 0
-                cv[12] = 0
+                cv[6] = 0
+                cv[7] = 0 # Dimmer 
+                cv[9]= 0 #Red     
+                cv[10]= 0 #Green 
+                cv[11]= 0 # Blue
+                cv[12] = 0 # White
                 light_on = False
 
+        
+        if False:
+        #if a[9] > 0:
+            a[9] = 0
+            if effect_on == False:
+                cv[6] = 210 # Drehung
+                #cv[7] = 255
+                #cv[16] = 100
+                #cv[17] = 55                
+
+                effect_on = True
+            
+            elif effect_on == True:
+                cv[6] = 0
+                #cv[7] = 0
+                #cv[16] = 0
+                #cv[17] = 0
+
+                effect_on = False
+
+        if False :
+        #if a[6] > 0:
+            a[6] = 0
+            if red_on == False:
+                cv[9] = 210
+                cv[7] = 255                
+                red_on = True
+            
+            elif red_on == True:
+                cv[7] = 0
+                cv[9] = 0
+                red_on = False
+        
         cv[5] = dmx_zoom
 
         mh_pan_tilt(dmxdev = dmxdev,cv=cv,pan = pan_value.get_high(),pan_high = pan_value.get_low(),tilt = tilt_value.get_high(),tilt_high = tilt_value.get_low()) 
@@ -205,7 +247,7 @@ def dmx_process(a):
 
 if __name__ == '__main__':
     
-    shared_array = mp.Array(ctypes.c_int, 10)
+    shared_array = mp.Array(ctypes.c_int, 20)
 
 
     input_availible = mp.Barrier(2)
