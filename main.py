@@ -1,9 +1,9 @@
 import multiprocessing as mp
-import ctypes
 import evdev
 from evdev import  UInput,InputDevice, categorize, ecodes,AbsInfo
 from pyudmx import pyudmx
 from time import sleep
+from shared_state import SharedState, ABS_CODES, KEY_CODES
 
 
 
@@ -58,7 +58,7 @@ def mh_pan_tilt(dmxdev,cv, pan = 127,pan_high = 127,tilt = 127,tilt_high = 127):
    
     sent = dmxdev.send_multi_value(1, cv)
 
-def input_process(a):
+def input_process(state):
     print("Input process started")
         
     device_path = '/dev/input/event4'
@@ -69,44 +69,17 @@ def input_process(a):
 
     for event in device.read_loop():
         if event.type == ecodes.EV_ABS:
-            absevent = categorize(event)
-            if absevent.event.code==1: #ABS_Y:                
-                a[0]=   absevent.event.value
+            name = ABS_CODES.get(event.code)
+            if name:
+                state.set(name, event.value)
 
-            if absevent.event.code==0: #ABS_Z:
-                a[1]=   absevent.event.value
-
-            if absevent.event.code==4: #ABS_RY:                
-                a[2]=   absevent.event.value
-
-            if absevent.event.code==5: #ABS_RZ:
-                a[3]=   absevent.event.value
-        
         if event.type == ecodes.EV_KEY:
+            print(categorize(event))
+            name = KEY_CODES.get(event.code)
+            if name:
+                state.set(name, event.value)
 
-            absevent = categorize(event)
-            print(absevent) 
-            if absevent.event.code==304: #BTN_SOUTH:                
-                a[4]=   absevent.event.value
-
-            if absevent.event.code==305: #BTN_EAST:
-                a[5]=   absevent.event.value
-
-            if absevent.event.code==307: #BTN_NORTH:                
-                a[6]=   absevent.event.value
-
-            if absevent.event.code==308: #BTN_WEST:
-                a[7]=   absevent.event.value
-
-            if absevent.event.code== 310: #BTN_TL:
-                if absevent.event.value == 1:
-                    a[8]= 1
-
-            if absevent.event.code==311: #BTN_TR:
-                if absevent.event.value == 1:
-                    a[9]= 1
-
-def dmx_process(a):
+def dmx_process(state):
     print("DMX process started")
     dmx_tilt = 127
     dmx_pan = 127
@@ -143,17 +116,18 @@ def dmx_process(a):
     print("mh_pan_tilt()") 
     mh_pan_tilt(dmxdev = dmxdev,cv=cv,pan = 127,pan_high = 127,tilt = 127,tilt_high = 127)
 
-    while (a[0] == 0 or a[1] == 0):
+    while True:
+        snap = state.read()
+        if snap.abs_y != 0 and snap.abs_z != 0:
+            break
         sleep(0.1)
 
     while(True):
-        ABS_Y=  a[0]
-        ABS_Z=  a[1]
-        ABS_RY=  a[2]
-        ABS_RZ=  a[3]
-
-        BTN_TL = a[8]
-        BTN_TR = a[9]
+        snap = state.read()
+        ABS_Y = snap.abs_y
+        ABS_Z = snap.abs_z
+        ABS_RY = snap.abs_ry
+        ABS_RZ = snap.abs_rz
 
 
         if ABS_Y > (threshold_high):
@@ -184,8 +158,7 @@ def dmx_process(a):
             dmx_zoom = max(dmx_zoom,0) 
 
 
-        if a[8] > 0:
-            a[8] = 0
+        if state.consume("btn_tl"):
             if light_on == False:
                 cv[7] = 255
                 #cv[9]= 180
@@ -206,8 +179,7 @@ def dmx_process(a):
 
         
         if False:
-        #if a[9] > 0:
-            a[9] = 0
+        #if state.consume("btn_tr"):
             if effect_on == False:
                 cv[6] = 210 # Drehung
                 #cv[7] = 255
@@ -225,8 +197,7 @@ def dmx_process(a):
                 effect_on = False
 
         if False :
-        #if a[6] > 0:
-            a[6] = 0
+        #if state.btn_north:
             if red_on == False:
                 cv[9] = 210
                 cv[7] = 255                
@@ -247,13 +218,13 @@ def dmx_process(a):
 
 if __name__ == '__main__':
     
-    shared_array = mp.Array(ctypes.c_int, 20)
+    shared_state = SharedState()
 
 
     input_availible = mp.Barrier(2)
 
-    p_input = mp.Process(target=input_process, args=(shared_array,))
-    p_dmx = mp.Process(target=dmx_process, args=(shared_array,))
+    p_input = mp.Process(target=input_process, args=(shared_state,))
+    p_dmx = mp.Process(target=dmx_process, args=(shared_state,))
     
     # 
     p_input.start()
@@ -263,4 +234,4 @@ if __name__ == '__main__':
     p_input.join()
     p_dmx.join()
   
-    print(shared_array[:]) 
+    print(shared_state.read()) 

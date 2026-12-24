@@ -19,7 +19,7 @@ The processes share the array directly. The input process writes each input valu
 Game controller
       │ Linux evdev events
       ▼
-input_process ── writes ──► shared Array[20]
+input_process ── writes ──► shared Array[10] (via SharedState)
                                   │ reads
                                   ▼
                             dmx_process
@@ -49,7 +49,8 @@ The input device path is fixed at `/dev/input/event4`. Axis events are copied di
 | 7 | 308 | `BTN_WEST` | Stored, unused |
 | 8 | 310 | `BTN_TL` | One-shot light toggle request |
 | 9 | 311 | `BTN_TR` | One-shot request; handler is disabled |
-| 10–19 | — | — | Allocated, unused |
+
+The layout is defined once in `shared_state.py` (`SCHEMA`, `ControllerState`). `SharedState` serializes/deserializes the array under its lock (`read`, `write`, `set`) and `consume(name)` atomically reads and clears one-shot latch fields (`btn_tl`, `btn_tr`). Values are clamped to the schema range (axes 0–255, buttons 0/1). The array holds 10 slots.
 
 The code uses numeric evdev event codes and some inline labels that do not match the conventional Linux axis names (for example, code 0 is conventionally `ABS_X`, not `ABS_Z`). The table preserves the implementation's comments while making the numeric values explicit.
 
