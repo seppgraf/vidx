@@ -15,6 +15,15 @@ class high_res():
         self.value = value & 0xFFFF
 
 
+    def set_high(self,value):
+        value = value & 0xFF        
+        self.value = (self.value & 0xFF00) + (value << 8)
+
+    def set_low(self,value):
+        value = value & 0xFF        
+        self.value = (self.value & 0x00FF) + value
+
+
     def increment(self,value):
         if self.value + value > 0xFFFF:
             self.value = 0xFFFF          
@@ -29,20 +38,23 @@ class high_res():
             
     
     def get_high(self):
-        return self.value >> 8 
+        return int(self.value) >> 8 
     
     def get_low(self):
-        return self.value & 0x00FF 
+        return int(self.value) & 0x00FF 
 
     def get(self):
-        return self.value
+        return int(self.value)
         
 
 
 def mh_pan_tilt(dmxdev,cv, pan = 127,pan_high = 127,tilt = 127,tilt_high = 127):
      
     cv[0] = pan
+    cv[1] = pan_high
+
     cv[2] = tilt
+    cv[3] = tilt_high
    
     sent = dmxdev.send_multi_value(1, cv)
 
@@ -72,7 +84,6 @@ def input_process(a):
         
         if event.type == ecodes.EV_KEY:
 
-
             absevent = categorize(event)
             print(absevent) 
             if absevent.event.code==304: #BTN_SOUTH:                
@@ -92,7 +103,7 @@ def input_process(a):
                     a[8]= 1
 
             if absevent.event.code==311: #BTN_TR:
-                if absevent.event.value > 0:
+                if absevent.event.value == 1:
                     a[9]= 1
 
 def dmx_process(a):
@@ -102,8 +113,11 @@ def dmx_process(a):
     dmx_zoom = 0
 
     cv = [0 for v in range(0, 512)]
+    cv[4]=127 #XY_Speed 
 
     light_on = False 
+    effect_on = False
+    red_on = False
 
     tilt_value = high_res()
     pan_value = high_res()
@@ -112,6 +126,9 @@ def dmx_process(a):
     pan_value.set_high(127)
 
 
+    middle_position=127 
+    threshold_high= middle_position + 10
+    threshold_low= middle_position - 10   
 
     
     # Create an instance of the DMX controller and open it    
@@ -139,34 +156,25 @@ def dmx_process(a):
         BTN_TR = a[9]
 
 
-        if ABS_Y > (127+10):
-            if  (dmx_tilt + int((ABS_Y - 137)*0.05))  >  255:
-                dmx_tilt=255 
-            else:
-                dmx_tilt += int((ABS_Y - 137)*0.05)              
-           
+        if ABS_Y > (threshold_high):
+            None
+            tilt_value.decrement(((   (ABS_Y - threshold_high) *  (ABS_Y - threshold_high))* 0.05 + 0.1))
+            #tilt_value.decrement((   ABS_Y - threshold_high)*2)
+   
+        if ABS_Y < (threshold_low):
+            None
+            tilt_value.increment((( ( threshold_low - ABS_Y)*( threshold_low - ABS_Y))*0.05 + 0.1))
+            #tilt_value.increment(( threshold_low - ABS_Y)*2)
 
-        if ABS_Y < (127-10):
-            if (dmx_tilt - int((117 - ABS_Y)*0.05))  <= 0:
-                dmx_tilt=0 
-            else: 
-                dmx_tilt = dmx_tilt - int((117 - ABS_Y)*0.05)
-            
+        if ABS_Z > (threshold_high):
+            step = ABS_Z - threshold_high
+            pan_value.increment(( step * step) *0.05 + 0.1)
+                         
+ 
+        if ABS_Z < (threshold_low):
+            step = threshold_low - ABS_Z
+            pan_value.decrement(( step *  step )*0.05 +0.1)                
 
-        if ABS_Z > (127+10):
-            if  (dmx_pan + int((ABS_Z - 137)*0.05))  >  255:
-                dmx_pan=255 
-            else:
-                dmx_pan += int((ABS_Z - 137)*0.05)              
-          
-
-        if ABS_Z < (127-10):
-            if (dmx_pan - int((117 - ABS_Z)*0.05))  <= 0:
-                dmx_pan=0 
-            else: 
-                dmx_pan = dmx_pan - int((117 - ABS_Z)*0.05)
-
-        
         if ABS_RY > (127+10):
             dmx_zoom = dmx_zoom + int((ABS_RY - 137)*0.2)              
             dmx_zoom = min(dmx_zoom,255)           
@@ -179,26 +187,67 @@ def dmx_process(a):
         if a[8] > 0:
             a[8] = 0
             if light_on == False:
-                cv[7] = 100
+                cv[7] = 255
+                #cv[9]= 180
+                #cv[10]= 150
+                #cv[11]= 0
                 cv[12] = 255
+                
                 light_on = True
             
             elif light_on == True:
-                cv[7] = 0
-                cv[12] = 0
+                cv[6] = 0
+                cv[7] = 0 # Dimmer 
+                cv[9]= 0 #Red     
+                cv[10]= 0 #Green 
+                cv[11]= 0 # Blue
+                cv[12] = 0 # White
                 light_on = False
 
+        
+        if False:
+        #if a[9] > 0:
+            a[9] = 0
+            if effect_on == False:
+                cv[6] = 210 # Drehung
+                #cv[7] = 255
+                #cv[16] = 100
+                #cv[17] = 55                
+
+                effect_on = True
+            
+            elif effect_on == True:
+                cv[6] = 0
+                #cv[7] = 0
+                #cv[16] = 0
+                #cv[17] = 0
+
+                effect_on = False
+
+        if False :
+        #if a[6] > 0:
+            a[6] = 0
+            if red_on == False:
+                cv[9] = 210
+                cv[7] = 255                
+                red_on = True
+            
+            elif red_on == True:
+                cv[7] = 0
+                cv[9] = 0
+                red_on = False
+        
         cv[5] = dmx_zoom
-        #cv[6] = dmx_zoom  
-        mh_pan_tilt(dmxdev = dmxdev,cv=cv,pan = dmx_pan,pan_high = 127,tilt = dmx_tilt,tilt_high = 127) 
+
+        mh_pan_tilt(dmxdev = dmxdev,cv=cv,pan = pan_value.get_high(),pan_high = pan_value.get_low(),tilt = tilt_value.get_high(),tilt_high = tilt_value.get_low()) 
         
         
-        sleep(0.2)
+        sleep(0.1)
  
 
 if __name__ == '__main__':
     
-    shared_array = mp.Array(ctypes.c_int, 10)
+    shared_array = mp.Array(ctypes.c_int, 20)
 
 
     input_availible = mp.Barrier(2)
@@ -214,4 +263,4 @@ if __name__ == '__main__':
     p_input.join()
     p_dmx.join()
   
-    print(shared_array[:])
+    print(shared_array[:]) 
