@@ -11,45 +11,33 @@ LATCH = "latch"    # set to 1 by the writer, consumed (cleared) by the reader
 
 @dataclass
 class ControllerState:
-    abs_y: int = 0
-    abs_z: int = 0
-    abs_ry: int = 0
-    abs_rz: int = 0
-    btn_south: int = 0
-    btn_east: int = 0
-    btn_north: int = 0
-    btn_west: int = 0
-    btn_tl: int = 0
-    btn_tr: int = 0
+    tilt: int = 0
+    pan: int = 0
+    zoom: int = 0
+    aux_axis: int = 0
+    action_1: int = 0
+    action_2: int = 0
+    action_3: int = 0
+    action_4: int = 0
+    light_toggle: int = 0
+    effect_toggle: int = 0
 
 
 # name -> (slot index, kind, min, max). Single source of truth for the layout.
 SCHEMA = {
-    "abs_y": (0, AXIS, 0, 255),
-    "abs_z": (1, AXIS, 0, 255),
-    "abs_ry": (2, AXIS, 0, 255),
-    "abs_rz": (3, AXIS, 0, 255),
-    "btn_south": (4, BUTTON, 0, 1),
-    "btn_east": (5, BUTTON, 0, 1),
-    "btn_north": (6, BUTTON, 0, 1),
-    "btn_west": (7, BUTTON, 0, 1),
-    "btn_tl": (8, LATCH, 0, 1),
-    "btn_tr": (9, LATCH, 0, 1),
+    "tilt": (0, AXIS, 0, 255),
+    "pan": (1, AXIS, 0, 255),
+    "zoom": (2, AXIS, 0, 255),
+    "aux_axis": (3, AXIS, 0, 255),
+    "action_1": (4, BUTTON, 0, 1),
+    "action_2": (5, BUTTON, 0, 1),
+    "action_3": (6, BUTTON, 0, 1),
+    "action_4": (7, BUTTON, 0, 1),
+    "light_toggle": (8, LATCH, 0, 1),
+    "effect_toggle": (9, LATCH, 0, 1),
 }
 
 ARRAY_SIZE = max(i for i, *_ in SCHEMA.values()) + 1
-
-# evdev event code -> field name
-ABS_CODES = {1: "abs_y", 0: "abs_z", 4: "abs_ry", 5: "abs_rz"}
-KEY_CODES = {
-    304: "btn_south",
-    305: "btn_east",
-    307: "btn_north",
-    308: "btn_west",
-    310: "btn_tl",
-    311: "btn_tr",
-}
-
 
 def _clamp(name, value):
     _, _, lo, hi = SCHEMA[name]

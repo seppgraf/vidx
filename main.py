@@ -1,9 +1,8 @@
 import multiprocessing as mp
-import evdev
-from evdev import  UInput,InputDevice, categorize, ecodes,AbsInfo
 from pyudmx import pyudmx
 from time import sleep
-from shared_state import SharedState, ABS_CODES, KEY_CODES
+from shared_state import SharedState
+from inputs import create_source
 
 
 
@@ -58,27 +57,6 @@ def mh_pan_tilt(dmxdev,cv, pan = 127,pan_high = 127,tilt = 127,tilt_high = 127):
    
     sent = dmxdev.send_multi_value(1, cv)
 
-def input_process(state):
-    print("Input process started")
-        
-    device_path = '/dev/input/event4'
-    device = InputDevice(device_path)    
-
-    print(f"Device name: {device.name}")
-    print(f"Device info: {device.info}")
-
-    for event in device.read_loop():
-        if event.type == ecodes.EV_ABS:
-            name = ABS_CODES.get(event.code)
-            if name:
-                state.set(name, event.value)
-
-        if event.type == ecodes.EV_KEY:
-            print(categorize(event))
-            name = KEY_CODES.get(event.code)
-            if name:
-                state.set(name, event.value)
-
 def dmx_process(state):
     print("DMX process started")
     dmx_tilt = 127
@@ -118,16 +96,16 @@ def dmx_process(state):
 
     while True:
         snap = state.read()
-        if snap.abs_y != 0 and snap.abs_z != 0:
+        if snap.tilt != 0 and snap.pan != 0:
             break
         sleep(0.1)
 
     while(True):
         snap = state.read()
-        ABS_Y = snap.abs_y
-        ABS_Z = snap.abs_z
-        ABS_RY = snap.abs_ry
-        ABS_RZ = snap.abs_rz
+        ABS_Y = snap.tilt
+        ABS_Z = snap.pan
+        ABS_RY = snap.zoom
+        ABS_RZ = snap.aux_axis
 
 
         if ABS_Y > (threshold_high):
@@ -158,7 +136,7 @@ def dmx_process(state):
             dmx_zoom = max(dmx_zoom,0) 
 
 
-        if state.consume("btn_tl"):
+        if state.consume("light_toggle"):
             if light_on == False:
                 cv[7] = 255
                 #cv[9]= 180
@@ -179,7 +157,7 @@ def dmx_process(state):
 
         
         if False:
-        #if state.consume("btn_tr"):
+        #if state.consume("effect_toggle"):
             if effect_on == False:
                 cv[6] = 210 # Drehung
                 #cv[7] = 255
@@ -197,7 +175,7 @@ def dmx_process(state):
                 effect_on = False
 
         if False :
-        #if state.btn_north:
+        #if state.action_3:
             if red_on == False:
                 cv[9] = 210
                 cv[7] = 255                
@@ -223,7 +201,8 @@ if __name__ == '__main__':
 
     input_availible = mp.Barrier(2)
 
-    p_input = mp.Process(target=input_process, args=(shared_state,))
+    source = create_source("evdev")
+    p_input = mp.Process(target=source.run, args=(shared_state,))
     p_dmx = mp.Process(target=dmx_process, args=(shared_state,))
     
     # 
