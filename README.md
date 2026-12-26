@@ -15,7 +15,7 @@ vidx bridges the gap between gaming controllers and professional lighting contro
 ### Hardware
 - **Joystick/Game Controller**: PS4 DualShock or similar (connected via USB or Bluetooth)
 - **USB DMX Controller**: Anyma uDMX or compatible USB DMX interface
-- **Moving Head Light Fixture**: DMX-compatible moving head fixture
+- **Moving Head Light Fixture**: U'King ZQ02356, or a model with a fixture profile in `dmx.py`
 
 ### Software
 - **Operating System**: Linux (requires evdev input subsystem)
@@ -48,7 +48,7 @@ cd vidx
 - Connect your joystick via USB or Bluetooth
 - Connect the USB DMX controller to your computer
 - Connect the DMX controller to your Moving Head fixture
-- Configure your fixture to DMX address 1 (or adjust the code accordingly)
+- Configure the U'King ZQ02356 to use the [documented channel layout](ARCHITECTURE.md#4-dmx-output-and-channel-mapping) and DMX start address 1 by default.
 
 ### 2. Configure Input Device
 Find your input device:
@@ -70,6 +70,14 @@ sudo chmod +r /dev/input/event4  # Or your device path
 ```bash
 python3 main.py
 ```
+
+To select a fixture profile and a different start address, configure the same address on the fixture:
+
+```bash
+python3 main.py --fixture uking-zq02356 --dmx-address 20
+```
+
+Only one fixture is controlled at a time. `uking-zq02356` is the only built-in profile; see [the fixture extension points](ARCHITECTURE.md#9-extension-points) to add another model.
 
 ### 4. Control Your Lighting
 - **Left Stick**: Controls Pan (horizontal) and Tilt (vertical) movement
