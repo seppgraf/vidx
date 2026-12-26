@@ -4,7 +4,7 @@
 
 VIDX is a Python application for controlling a DMX moving-head fixture with a Linux game controller. It reads Linux input events, keeps the latest controller values in shared memory, and repeatedly sends a 512-value DMX buffer through `pyudmx` to a USB DMX interface.
 
-The current implementation is a small, single-fixture application. Device paths, input mappings, movement thresholds, and fixture channel assignments are hardcoded in `main.py`; there is no configuration file or automatic device discovery.
+The current implementation controls one fixture at a time. The fixture profile and DMX start address are selectable at launch; fixture channel assignments live in `dmx.py`.
 
 ## 2. Runtime architecture
 
@@ -47,20 +47,22 @@ The input device path is fixed at `/dev/input/event4`. Axis events are copied di
 | 3 | 5 | `ABS_RZ` | `aux_axis` — stored, unused |
 | 4 | 304 | `BTN_SOUTH` | `action_1` — stored, unused |
 | 5 | 305 | `BTN_EAST` | `action_2` — stored, unused |
-| 6 | 307 | `BTN_NORTH` | `action_3` — stored; related toggle code is disabled |
+| 6 | 307 | `BTN_NORTH` | `action_3` — stored, unused |
 | 7 | 308 | `BTN_WEST` | `action_4` — stored, unused |
 | 8 | 310 | `BTN_TL` | `light_toggle` — one-shot light toggle request |
-| 9 | 311 | `BTN_TR` | `effect_toggle` — one-shot request; handler is disabled |
+| 9 | 311 | `BTN_TR` | `effect_toggle` — one-shot request; unused |
 
 The layout is defined once in `shared_state.py` (`SCHEMA`, `ControllerState`). `SharedState` serializes/deserializes the array under its lock (`read`, `write`, `set`) and `consume(name)` atomically reads and clears one-shot latch fields (`light_toggle`, `effect_toggle`). Values are clamped to the schema range (axes 0–255, buttons 0/1). The array holds 10 slots.
 
 The code uses numeric evdev event codes and some inline labels that do not match the conventional Linux axis names (for example, code 0 is conventionally `ABS_X`, not `ABS_Z`). The table preserves the implementation's comments while making the numeric values explicit.
 
-The DMX process waits until shared indices 0 and 1 are both nonzero before entering its control loop. This is a simple startup gate, not a synchronization handshake; it can wait indefinitely if either axis remains zero. The `Barrier` created in `__main__` is unused.
+The DMX process waits until shared indices 0 and 1 are both nonzero before entering its control loop. This is a simple startup gate, not a synchronization handshake; it can wait indefinitely if either axis remains zero.
 
 ## 4. DMX output and channel mapping
 
-`dmx_process` builds a 512-element list and calls `send_multi_value(1, cv)`. The code treats `cv[0]` as DMX channel 1, so channel number is list index plus one. It initially sends pan and tilt values of 127 in all four coarse/fine slots, then sends the live 16-bit pan and tilt values during each loop.
+`dmx_process` computes a `MovingHeadState` and sends the 512 values returned by `Fixture` with `send_multi_value(1, frame)`. The `Fixture` asks a `FixtureProfile` to encode the controls, then places its values at the configured 1-based address and zeros the rest of the universe. Transport always starts at universe channel 1.
+
+The default `uking-zq02356` profile uses the layout below. Its startup frame sends 127 in all four pan/tilt slots, then live frames encode the current 16-bit positions. Channels are relative to the fixture: at start address 20, relative channel 1 is universe channel 20.
 
 | DMX channel | Buffer index | Current behavior |
 |---:|---:|---|
@@ -70,13 +72,13 @@ The DMX process waits until shared indices 0 and 1 are both nonzero before enter
 | 4 | 3 | Tilt fine byte |
 | 5 | 4 | Fixed at 127 (`XY_Speed`) |
 | 6 | 5 | Zoom value, initially 0 |
-| 7 | 6 | Initially 0; effect handler is disabled; set to 0 when light turns off |
+| 7 | 6 | Fixed at 0; effect is not active |
 | 8 | 7 | Dimmer: 255 when on, 0 when off |
-| 9 | 8 | Not set by current logic |
-| 10 | 9 | Set to 0 when light turns off; otherwise not set by active logic |
-| 11 | 10 | Set to 0 when light turns off; otherwise not set by active logic |
-| 12 | 11 | Set to 0 when light turns off; otherwise not set by active logic |
-| 13 | 12 | 255 when light turns on, 0 when off; inline code comment calls this white |
+| 9 | 8 | Unused, fixed at 0 |
+| 10 | 9 | Red, fixed at 0 |
+| 11 | 10 | Green, fixed at 0 |
+| 12 | 11 | Blue, fixed at 0 |
+| 13 | 12 | White: 255 when on, 0 when off |
 
 These are buffer behaviors, not a universal fixture profile. The actual function of each channel depends on the connected fixture's DMX personality and must match its configured channel layout.
 
@@ -84,7 +86,7 @@ These are buffer behaviors, not a universal fixture profile. The actual function
 
 ### Pan and tilt
 
-Pan and tilt use the `high_res` helper to retain a 16-bit value from `0x0000` to `0xFFFF`. Both are initialized to `0x7F00`, which emits coarse byte 127 and fine byte 0 once the live control loop begins. The helper clamps increments and decrements to that range, and `mh_pan_tilt` splits each value into high and low bytes for DMX channels 1–4.
+Pan and tilt accumulate fractional movement steps within `0x0000` to `0xFFFF`, starting at `0x7F00`. Each live frame uses the integer portion of the positions. The U'King profile splits each position into coarse and fine bytes for relative channels 1–4.
 
 The joystick center is treated as 127 with a dead zone of ±10. Outside the dead zone, the position is updated once per control-loop iteration using a quadratic step:
 
@@ -100,9 +102,9 @@ Zoom is an 8-bit value initialized to 0. Values above 137 increase it by `int((v
 
 ### Light and other buttons
 
-Each press of button code 310 sets shared index 8 to 1. The DMX process clears the flag and toggles its local `light_on` state: on sets channels 8 and 13 to 255; off clears channels 7–8 and 10–13. As a result, turning the light on does not explicitly initialize channels 7 or 10–12.
+Each press of button code 310 sets shared index 8 to 1. The DMX process clears the flag and toggles `light_on`. The U'King profile sets relative channels 8 and 13 to 255 when on and 0 when off.
 
-The code that would use button code 311 for an effect and index 6 for a red-light toggle is guarded by `if False`, so those actions are currently disabled. Indices 4, 5, and 7 are recorded but have no active behavior.
+Button code 311 and action buttons are recorded but have no active DMX behavior.
 
 ## 6. Technology and hardware
 
@@ -126,7 +128,7 @@ The launcher and unit are separate from the Python process architecture: systemd
 ## 8. Current limitations and operational considerations
 
 - One hardcoded input device and one DMX interface/fixture are supported.
-- Controller and DMX channel mappings, thresholds, and deployment paths are not configurable.
+- Controller mappings, movement thresholds, and deployment paths are not configurable at launch.
 - Startup waits indefinitely for nonzero pan and tilt inputs; no timeout or user-facing failure handling is implemented.
 - Device-open errors, disconnections, DMX-send failures, and child-process failures are not recovered or reported through a structured logging system.
 - There is no signal-driven shutdown path or explicit DMX device close in the control loop.
@@ -135,4 +137,4 @@ The launcher and unit are separate from the Python process architecture: systemd
 
 ## 9. Extension points
 
-The implementation can be extended by making the input path and event mappings configurable, defining fixture profiles for channel assignments, adding structured process shutdown and device error handling, and implementing currently disabled button handlers. Any changes to shared indices should be reflected in the input mapping, DMX logic, and this document.
+To add a moving head or DMX personality, implement `FixtureProfile` in `dmx.py`: declare its channel count and startup state, and encode `MovingHeadState` as bytes in relative channel order (including any unused channels). Register it in `FIXTURE_PROFILES` to make it selectable with `--fixture`. Keep channel numbers, byte order, and hardware-specific defaults in the profile. For new controls, extend `MovingHeadState` and update the profiles that support them.
