@@ -17,9 +17,9 @@ The processes share the array directly. The input process writes each input valu
 
 ```text
 Game controller
-      │ Linux evdev events
+      │ hardware events (e.g. Linux evdev)
       ▼
-input_process ── writes ──► shared Array[20]
+InputSource (inputs/) ── set(control) ──► shared Array[10] (via SharedState)
                                   │ reads
                                   ▼
                             dmx_process
@@ -35,21 +35,24 @@ The main process joins both children. There is no coordinated shutdown protocol;
 
 ## 3. Input processing and shared state
 
+Control logic only knows hardware-neutral *semantic controls* (`tilt`, `pan`, `zoom`, `light_toggle`, ...). Hardware is isolated behind the `InputSource` interface (`inputs/base.py`): an adapter implements a blocking `run(state)` and calls `state.set(control, value)`. `inputs/evdev_source.py` (`EvdevSource`) owns the device path and the evdev-code-to-control maps and is the only module that imports `evdev` (lazily). `inputs/fake_source.py` replays scripted events for tests. `main.py` builds a source with `create_source(name, **options)` and runs `source.run` in the input process. The `Event code` column below describes the evdev adapter.
+
 The input device path is fixed at `/dev/input/event4`. Axis events are copied directly into shared memory; values are not normalized, calibrated, or filtered beyond the dead zone applied later to pan and tilt.
 
 | Shared index | Event code | Code comment | Current use |
 |---:|---:|---|---|
-| 0 | 1 | `ABS_Y` | Tilt movement |
-| 1 | 0 | `ABS_Z` | Pan movement |
-| 2 | 4 | `ABS_RY` | Zoom movement |
-| 3 | 5 | `ABS_RZ` | Stored, unused |
-| 4 | 304 | `BTN_SOUTH` | Stored, unused |
-| 5 | 305 | `BTN_EAST` | Stored, unused |
-| 6 | 307 | `BTN_NORTH` | Stored; related toggle code is disabled |
-| 7 | 308 | `BTN_WEST` | Stored, unused |
-| 8 | 310 | `BTN_TL` | One-shot light toggle request |
-| 9 | 311 | `BTN_TR` | One-shot request; handler is disabled |
-| 10–19 | — | — | Allocated, unused |
+| 0 | 1 | `ABS_Y` | `tilt` — Tilt movement |
+| 1 | 0 | `ABS_Z` | `pan` — Pan movement |
+| 2 | 4 | `ABS_RY` | `zoom` — Zoom movement |
+| 3 | 5 | `ABS_RZ` | `aux_axis` — stored, unused |
+| 4 | 304 | `BTN_SOUTH` | `action_1` — stored, unused |
+| 5 | 305 | `BTN_EAST` | `action_2` — stored, unused |
+| 6 | 307 | `BTN_NORTH` | `action_3` — stored; related toggle code is disabled |
+| 7 | 308 | `BTN_WEST` | `action_4` — stored, unused |
+| 8 | 310 | `BTN_TL` | `light_toggle` — one-shot light toggle request |
+| 9 | 311 | `BTN_TR` | `effect_toggle` — one-shot request; handler is disabled |
+
+The layout is defined once in `shared_state.py` (`SCHEMA`, `ControllerState`). `SharedState` serializes/deserializes the array under its lock (`read`, `write`, `set`) and `consume(name)` atomically reads and clears one-shot latch fields (`light_toggle`, `effect_toggle`). Values are clamped to the schema range (axes 0–255, buttons 0/1). The array holds 10 slots.
 
 The code uses numeric evdev event codes and some inline labels that do not match the conventional Linux axis names (for example, code 0 is conventionally `ABS_X`, not `ABS_Z`). The table preserves the implementation's comments while making the numeric values explicit.
 
