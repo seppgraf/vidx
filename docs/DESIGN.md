@@ -75,7 +75,7 @@ sequenceDiagram
 | DMX adapter | `Mock` in place of `pyudmx` | Replacement `pyudmx` module that records frames |
 | Time | Replace `main.sleep` | Real time, with tolerances |
 
-Placing replacement modules on `PYTHONPATH` runs the unchanged program with both processes. This was tried by hand while the baseline spec was written.
+The SIL tests in `tests/sil/` place replacement modules on `PYTHONPATH` and so run the unchanged program with both processes. The replacements record every access to a log that the tests evaluate.
 
 ## Known design limits
 

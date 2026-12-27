@@ -5,7 +5,7 @@ Python program that turns game controller input into DMX for one moving head. It
 ## Commands
 
 - Install: `uv sync`
-- Tests: `uv run pytest`
+- Tests: `uv run pytest`. The SIL tests in `tests/sil/` run the whole program in real time; `uv run pytest --ignore tests/sil` is the fast part.
 - Lint and types: `uv run ruff check .` and `uv run mypy`
 - Requirement coverage: `uv run python tools/trace.py`
 

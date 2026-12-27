@@ -73,7 +73,7 @@ This spec describes what the code at commit `479ea75` does. It was derived from 
 
 ## Known deviations
 
-These behaviours exist today and are probably not wanted. "Observed" means seen in the whole program with simulated hardware. Each one gets a test that is expected to fail, and is fixed after the baseline is complete.
+These behaviours exist today and are probably not wanted. "Observed" means seen in the whole program with simulated hardware. Where the wanted behaviour is clear, a test marked as an expected failure describes it. The fixes follow after the baseline is complete.
 
 | Id | What happens today | Evidence |
 | --- | --- | --- |
@@ -88,8 +88,10 @@ These behaviours exist today and are probably not wanted. "Observed" means seen 
 | DEV-09 | Full deflection moves 696.3 steps per cycle in one direction and 684.55 in the other, because the dead zone is not centred in the 0 to 255 range. | Calculated |
 | DEV-10 | `action_1` to `action_4`, `aux_axis` and `effect_toggle` are recorded but have no effect. | Code |
 
-## Open questions for approval
+## Decisions
 
-1. Is the tilt direction in REQ-MOV-05 intended, so that pushing the stick forward increases the tilt value?
-2. Should the light go off or stay on when the controller disconnects (DEV-01)?
-3. Is the speed at full deflection right in practice? It takes about 9.4 s from one pan limit to the other.
+Answers from Sebastian on 2026-12-27.
+
+- The tilt direction in REQ-MOV-05 is right as it is.
+- The speed at full deflection is right. It takes about 9.4 s from one pan limit to the other.
+- When the controller disconnects (DEV-01), the light shall go off. Today it stays on. The change gets its own spec after the baseline is complete.

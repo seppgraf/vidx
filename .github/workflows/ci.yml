@@ -36,7 +36,7 @@ jobs:
       - name: Tests
         run: uv run pytest --cov=. --cov-report=term
       - name: Requirement coverage
-        run: uv run python tools/trace.py >> "$GITHUB_STEP_SUMMARY"
+        run: uv run python tools/trace.py --strict >> "$GITHUB_STEP_SUMMARY"
 
   # One stable name to require in the branch rule, whatever the matrix holds.
   ci-ok:
