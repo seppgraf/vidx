@@ -8,10 +8,10 @@ import main
 from dmx import DEFAULT_FIXTURE, FIXTURE_PROFILES, Fixture, MovingHeadState
 from shared_state import SharedState
 
-
 UKING = FIXTURE_PROFILES[DEFAULT_FIXTURE]
 
 
+@pytest.mark.req("REQ-DMX-02", "REQ-DMX-04", "REQ-DMX-05")
 def test_uking_serialization_at_last_valid_address():
     fixture = Fixture(UKING, address=500)
     frame = fixture.serialize(MovingHeadState(pan=0x1234, tilt=0xABCD, zoom=254, light_on=True))
@@ -19,11 +19,13 @@ def test_uking_serialization_at_last_valid_address():
 
 
 @pytest.mark.parametrize("address", [0, 501])
+@pytest.mark.req("REQ-DMX-03")
 def test_fixture_rejects_out_of_range_addresses(address):
     with pytest.raises(ValueError, match="valid range 1-500"):
         Fixture(UKING, address)
 
 
+@pytest.mark.req("REQ-DMX-02")
 def test_fixture_accepts_another_channel_layout():
     class ZoomOnly:
         channel_count = 1
@@ -37,6 +39,7 @@ def test_fixture_accepts_another_channel_layout():
     assert fixture.serialize(MovingHeadState(zoom=255)) == [0] * 511 + [255]
 
 
+@pytest.mark.req("REQ-DMX-01", "REQ-SYS-03", "REQ-MOV-07", "REQ-LGT-01", "REQ-LGT-02")
 def test_dmx_loop_preserves_uking_startup_and_live_output(monkeypatch):
     class EndLoop(Exception):
         pass

@@ -2,18 +2,20 @@
 
 ## 1. System overview
 
+Required behaviour is defined in [specs/](specs/README.md), modules and interfaces in [docs/DESIGN.md](docs/DESIGN.md). This document explains the running system around them.
+
 VIDX is a Python application for controlling a DMX moving-head fixture with a Linux game controller. It reads Linux input events, keeps the latest controller values in shared memory, and repeatedly sends a 512-value DMX buffer through `pyudmx` to a USB DMX interface.
 
 The current implementation controls one fixture at a time. The fixture profile and DMX start address are selectable at launch; fixture channel assignments live in `dmx.py`.
 
 ## 2. Runtime architecture
 
-The main module creates a synchronized `multiprocessing.Array` of 20 C integers and starts two child processes:
+The main module creates a synchronized `multiprocessing.Array` of 10 C integers, wrapped by `SharedState`, and starts two child processes:
 
-1. `input_process` opens `/dev/input/event4` and continuously reads evdev events.
+1. The input process runs `EvdevSource.run`, which opens `/dev/input/event4` and continuously reads evdev events.
 2. `dmx_process` opens a `pyudmx.uDMXDevice`, initializes the fixture output, and runs the control loop.
 
-The processes share the array directly. The input process writes each input value as its event arrives; the DMX process reads those values on each iteration. `multiprocessing.Array` uses its default synchronization lock for individual accesses, but the DMX process does not take a consistent snapshot across all indices.
+The input process writes each input value as its event arrives; the DMX process reads all values on each iteration. `SharedState.read` holds the array lock while it copies, so each iteration works on a consistent snapshot.
 
 ```text
 Game controller
@@ -115,7 +117,7 @@ Button code 311 and action buttons are recorded but have no active DMX behavior.
 - **USB DMX interface**, with the code expecting one controller discoverable by `pyudmx`
 - **DMX moving-head fixture** configured to match the channel values above
 
-The source imports additional evdev symbols that are not used in the active implementation. There is no dependency manifest in the repository; the README lists `evdev` and `pyudmx` as Python dependencies.
+`pyproject.toml` lists the Python dependencies and `uv.lock` pins their versions. The module `pyudmx` comes from the PyPI package `udmx-pyusb`.
 
 ## 7. Deployment
 
@@ -129,6 +131,7 @@ The launcher and unit are separate from the Python process architecture: systemd
 
 - One hardcoded input device and one DMX interface/fixture are supported.
 - Controller mappings, movement thresholds, and deployment paths are not configurable at launch.
+- When the controller disconnects during a movement, the last axis values stay active and the lamp keeps moving to its limit (DEV-01 in `specs/001-baseline.md`, which lists all known deviations).
 - Startup waits indefinitely for nonzero pan and tilt inputs; no timeout or user-facing failure handling is implemented.
 - Device-open errors, disconnections, DMX-send failures, and child-process failures are not recovered or reported through a structured logging system.
 - There is no signal-driven shutdown path or explicit DMX device close in the control loop.

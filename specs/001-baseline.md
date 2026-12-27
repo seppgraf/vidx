@@ -1,0 +1,95 @@
+# 001: Baseline behaviour
+
+Status: Draft
+
+This spec describes what the code at commit `479ea75` does. It was derived from the code, not from intentions. The baseline tests will hold this behaviour in place before anything is changed.
+
+## Terms
+
+- **Axis value**: controller position from 0 to 255. The code assumes a centre of 127.
+- **Deflection**: distance of an axis value from the dead zone. It is 0 from 117 to 137, `value - 137` above and `value - 117` below.
+- **Cycle**: one pass of the DMX loop.
+- **Position**: 16-bit pan or tilt target from 0 to 65535.
+
+## Input
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-INP-01 | VIDX shall map evdev axis codes 0 to pan, 1 to tilt, 4 to zoom and 5 to `aux_axis`. | `inputs/evdev_source.py` `ABS_CODES` | Unit |
+| REQ-INP-02 | VIDX shall map evdev key codes 304, 305, 307 and 308 to `action_1` to `action_4`, 310 to `light_toggle` and 311 to `effect_toggle`. | `inputs/evdev_source.py` `KEY_CODES` | Unit |
+| REQ-INP-03 | VIDX shall ignore every other event type and code. | `EvdevSource.translate` | Unit |
+| REQ-INP-04 | VIDX shall read the controller from `/dev/input/event4`. | `EvdevSource.__init__` | SIL |
+| REQ-INP-05 | An unknown input source name shall be rejected with an error that lists the available sources. | `inputs/__init__.py` `create_source` | Unit |
+
+## Shared state
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-STA-01 | Axis values shall be limited to 0 to 255 and button values to 0 to 1. | `shared_state.py` `_clamp` | Unit |
+| REQ-STA-02 | A reader shall get a consistent snapshot of all controls. | `SharedState.read` | Unit |
+| REQ-STA-03 | A press of `light_toggle` or `effect_toggle` shall stay pending until it is consumed, even after the button is released. | `SharedState.set` | Unit |
+| REQ-STA-04 | Consuming a pending press shall report it once and clear it in the same step. | `SharedState.consume` | Unit |
+| REQ-STA-05 | Values written by the input process shall be visible in the DMX process. | `SharedState` | Unit |
+
+## Movement
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-MOV-01 | Pan and tilt shall not move while their axis value is between 117 and 137. | `main.py` `axis_distance` | Unit |
+| REQ-MOV-02 | Outside the dead zone, pan and tilt shall move by `deflection² × 0.05 + 0.1` per cycle. | `main.py` `move_axis` | Unit |
+| REQ-MOV-03 | Pan and tilt positions shall stay within 0 to 65535. | `main.py` `move_axis` | Unit |
+| REQ-MOV-04 | A pan axis value above 137 shall increase the pan position, and one below 117 shall decrease it. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-05 | A tilt axis value above 137 shall decrease the tilt position, and one below 117 shall increase it. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-06 | Zoom shall change per cycle by deflection × 0.2, truncated toward zero, and stay within 0 to 255. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-07 | Pan and tilt shall start from position 32512 (0x7F00) and zoom from 0 when the control loop begins. | `dmx.py` `MovingHeadState` | SIL |
+
+## Light
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-LGT-01 | The light shall be off at start. | `dmx.py` `MovingHeadState` | SIL |
+| REQ-LGT-02 | Each press of `light_toggle` shall switch the light between on and off in the next cycle. | `main.py` `dmx_process` | SIL |
+
+## DMX output
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-DMX-01 | Every transmission shall contain 512 values, starting at universe channel 1. | `main.py` `dmx_process` | SIL |
+| REQ-DMX-02 | The fixture values shall begin at the configured start address, and every other channel shall be 0. | `dmx.py` `Fixture.serialize` | Unit |
+| REQ-DMX-03 | A start address at which the fixture does not fit into 512 channels shall be rejected with the valid range. | `dmx.py` `Fixture.__post_init__` | Unit |
+| REQ-DMX-04 | Profile `uking-zq02356` shall send 13 channels: pan high and low byte, tilt high and low byte, 127, zoom, 0, dimmer, 0, 0, 0, 0, white. | `dmx.py` `UKingZQ02356` | Unit |
+| REQ-DMX-05 | Dimmer and white shall be 255 when the light is on and 0 when it is off. | `dmx.py` `UKingZQ02356` | Unit |
+| REQ-DMX-06 | A profile whose output does not match its declared channel count shall be rejected. | `dmx.py` `Fixture.serialize` | Unit |
+| REQ-DMX-07 | The control loop shall wait 0.1 s after each transmission. | `main.py` `dmx_process` | SIL |
+
+## Start
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-SYS-01 | VIDX shall accept `--fixture` (default `uking-zq02356`) and `--dmx-address` (default 1). | `main.py` `main` | Unit |
+| REQ-SYS-02 | An unknown fixture or an invalid address shall end the program with exit code 2 before any hardware is opened. | `main.py` `main` | SIL |
+| REQ-SYS-03 | After opening the adapter, VIDX shall send one startup frame with 127 in all four pan and tilt channels and the light off. | `main.py` `dmx_process` | SIL |
+| REQ-SYS-04 | After the startup frame, VIDX shall send nothing until pan and tilt both have a value other than 0. | `main.py` `dmx_process` | SIL |
+
+## Known deviations
+
+These behaviours exist today and are probably not wanted. "Observed" means seen in the whole program with simulated hardware. Each one gets a test that is expected to fail, and is fixed after the baseline is complete.
+
+| Id | What happens today | Evidence |
+| --- | --- | --- |
+| DEV-01 | When the controller disconnects, the last axis values stay active. The lamp keeps moving to its limit, and the light stays as it was. | Observed |
+| DEV-02 | When the DMX adapter is missing, the DMX process ends with an error, but VIDX keeps running without output. | Observed |
+| DEV-03 | When the controller is missing at start, VIDX sends the startup frame and then waits forever. | Observed |
+| DEV-04 | If pan or tilt is held exactly at 0 at start, the control loop does not begin. | Observed |
+| DEV-05 | The startup frame uses position 32639 and the control loop starts at 32512, so the lamp makes a small jump. | Observed |
+| DEV-06 | There is no orderly shutdown. The adapter is not closed, and the last DMX state is not reset. | Code |
+| DEV-07 | Movement is per cycle, not per second. Slower USB transfers make the lamp slower. | Code |
+| DEV-08 | Zoom does not react from 113 to 141, a wider dead zone than for pan and tilt, because small steps are truncated to 0. | Calculated |
+| DEV-09 | Full deflection moves 696.3 steps per cycle in one direction and 684.55 in the other, because the dead zone is not centred in the 0 to 255 range. | Calculated |
+| DEV-10 | `action_1` to `action_4`, `aux_axis` and `effect_toggle` are recorded but have no effect. | Code |
+
+## Open questions for approval
+
+1. Is the tilt direction in REQ-MOV-05 intended, so that pushing the stick forward increases the tilt value?
+2. Should the light go off or stay on when the controller disconnects (DEV-01)?
+3. Is the speed at full deflection right in practice? It takes about 9.4 s from one pan limit to the other.

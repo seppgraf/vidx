@@ -1,0 +1,84 @@
+# Software design
+
+How the code is divided and how the parts work together. `ARCHITECTURE.md` covers processes, hardware and deployment. `specs/` holds the required behaviour, and this document refers to it instead of repeating it.
+
+## Modules
+
+| Module | Responsibility | Depends on |
+| --- | --- | --- |
+| `main.py` | Command line, starting the processes, movement calculation, DMX loop | `dmx`, `inputs`, `shared_state`, `pyudmx` (imported in the DMX process) |
+| `dmx.py` | Lamp state, fixture profiles, 512-channel frame | Standard library only |
+| `shared_state.py` | Control names, value ranges, exchange between processes | Standard library only |
+| `inputs/base.py` | Interface for input sources | Standard library only |
+| `inputs/evdev_source.py` | Linux controller events to control names | `inputs.base`, `evdev` (imported in `run`) |
+| `inputs/fake_source.py` | Scripted input for tests | `inputs.base` |
+
+```mermaid
+flowchart LR
+    main --> inputs
+    main --> shared_state
+    main --> dmx
+    main -.-> pyudmx
+    inputs -.-> evdev
+```
+
+Dotted arrows are hardware libraries, imported only when the process needs them. `dmx` and `shared_state` know nothing about each other or about hardware. Keep it that way: it is what makes them testable.
+
+## Interfaces
+
+| Interface | Contract |
+| --- | --- |
+| `InputSource.run(state)` | Blocks, and calls `state.set(name, value)` for each control change |
+| `SharedState.set(name, value)` | Limits the value to its range. For toggles, only a value other than 0 has an effect |
+| `SharedState.read()` | Returns a `ControllerState` snapshot taken under one lock |
+| `SharedState.consume(name)` | Returns whether a toggle was pending and clears it, under one lock |
+| `FixtureProfile.encode(state)` | Returns `channel_count` bytes in fixture channel order |
+| `Fixture.serialize(state)` | Returns 512 values with the profile output at the start address |
+| `uDMXDevice.send_multi_value(channel, values)` | External. Raises `ValueError` if `open()` found no adapter. `open()` reports that only by returning `False`, which VIDX does not check |
+
+## Data
+
+- `ControllerState`: ten integers, one per control. `SCHEMA` in `shared_state.py` defines slot, kind and range. Kinds are axis (latest value), button (0 or 1) and latch (pending until consumed).
+- `MovingHeadState`: pan and tilt with 16 bits, zoom with 8 bits, light on or off. Immutable, built once per cycle.
+- `Fixture`: a profile plus a start address, checked on creation.
+
+The DMX loop owns the current position. It keeps pan and tilt as floating point numbers so that slow movement adds up, and passes on the integer part.
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+    participant C as Controller
+    participant I as Input process
+    participant S as SharedState
+    participant D as DMX process
+    participant U as uDMX adapter
+    D->>U: open, startup frame
+    loop until pan and tilt are not 0
+        D->>S: read
+    end
+    C->>I: event
+    I->>S: set(name, value)
+    loop every cycle
+        D->>S: read, consume(light_toggle)
+        D->>D: move, serialize
+        D->>U: send_multi_value(1, 512 values)
+        D->>D: sleep 0.1 s
+    end
+```
+
+## Seams for tests
+
+| Seam | Unit | SIL |
+| --- | --- | --- |
+| Controller | Call `EvdevSource.translate` | Replacement `evdev` module that plays events |
+| DMX adapter | `Mock` in place of `pyudmx` | Replacement `pyudmx` module that records frames |
+| Time | Replace `main.sleep` | Real time, with tolerances |
+
+Placing replacement modules on `PYTHONPATH` runs the unchanged program with both processes. This was tried by hand while the baseline spec was written.
+
+## Known design limits
+
+- `main.py` mixes start-up, movement calculation and output. Separating them is a candidate for the refactoring phase.
+- The input source is fixed to `evdev` in `main()`, and its device path cannot be set from outside.
+- No process watches the other. See DEV-01 to DEV-03 in `specs/001-baseline.md`.
