@@ -3,11 +3,11 @@ description: A change for the factory. The spec role turns it into requirements.
 body:
   - type: textarea
     id: goal
-    attributes: {label: Goal, description: What should be possible afterwards, and for whom?}
+    attributes: {label: Goal, description: "What should be possible afterwards, and for whom?"}
     validations: {required: true}
   - type: textarea
     id: acceptance
-    attributes: {label: Acceptance criteria, description: How do we see that it works? One line each.}
+    attributes: {label: Acceptance criteria, description: "How do we see that it works? One line each."}
     validations: {required: true}
   - type: dropdown
     id: hardware
