@@ -22,7 +22,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-04 | The tests watch only about 1.3 s after the loss, so a later reconnect would go unnoticed. Extend one test to several seconds and check that the controller is opened only once. | Medium | Open |
 | LOP-05 | The test for REQ-STP-07 is silent for only 3 s. The review of the implementation has to check that there is no inactivity timeout. | Low | Open |
 | LOP-06 | Automatic reconnection after a controller loss needs its own spec. | Medium | Open |
-| LOP-07 | It is not known how long Linux takes to report a wireless controller that is out of range or has an empty battery. Measure it on the real controller. | Medium | Open |
+| LOP-07 | It is not known how long Linux takes to report a wireless controller that is out of range or has an empty battery. Until then the lamp can keep moving, and the safe stop does not cover this time. Measure it on the real controller. | High | Open |
 
 ## Behaviour of VIDX
 
@@ -31,7 +31,8 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-08 | If only the main process is terminated, the other two keep controlling the lamp. There is no orderly shutdown (DEV-06). | High | Open |
 | LOP-09 | The device and its value range are not checked. An unsuitable device can move the lamp at full speed (DEV-11). | High | Open |
 | LOP-10 | There is no emergency stop: no button stops the lamp and switches the light off. Sebastian decides whether one is wanted. | Medium | Open |
-| LOP-11 | A missing or lost DMX adapter goes unnoticed, and VIDX does not recover (DEV-02). | Medium | Open |
+| LOP-11 | When the DMX adapter is lost during operation, VIDX can no longer switch the light off and does not recover (DEV-02). Whether the lamp stays lit has not been tested. | High | Open |
+| LOP-28 | A DMX adapter missing at start goes unnoticed (DEV-02). | Medium | Open |
 | LOP-12 | A controller missing at start goes unnoticed (DEV-03). The SIL simulation cannot reproduce this yet. | Medium | Open |
 | LOP-13 | The cycle has no upper time limit, and movement is per cycle instead of per second (DEV-07). | Medium | Open |
 | LOP-14 | The control loop does not begin while pan or tilt is 0, and until then the light button has no visible effect (DEV-04, DEV-12). | Low | Open |
