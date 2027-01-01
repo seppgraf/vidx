@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 
 from sil_log import log
 
@@ -10,7 +11,9 @@ class uDMXDevice:
     Device = None
 
     def open(self):
-        if json.loads(os.environ["VIDX_SIL"])["adapter"]:
+        scenario = json.loads(os.environ["VIDX_SIL"])
+        time.sleep(scenario["adapter_delay"])
+        if scenario["adapter"]:
             self.Device = "simulated adapter"
         log("adapter_open", found=self.Device is not None)
         return self.Device is not None

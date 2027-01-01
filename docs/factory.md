@@ -11,6 +11,8 @@
 | 7. Merge | **Sebastian** | Change on `main` |
 | 8. Release | `release-manager` | Release candidate. **Sebastian releases after the lamp test** |
 
+Known but unresolved points are in the [list of open points](open-points.md), each with a priority.
+
 The roles are files in `.claude/agents/`. In a Claude Code session, ask for one by name, for example "use the reviewer agent on this branch". The review uses a different model from the implementation and starts without its conversation.
 
 ## One-time setup by the repository owner

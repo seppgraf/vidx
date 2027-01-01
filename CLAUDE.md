@@ -14,6 +14,7 @@ Python program that turns game controller input into DMX for one moving head. It
 - `specs/`: what VIDX does, as numbered requirements. The source of truth for behaviour.
 - `ARCHITECTURE.md`: processes, hardware, deployment. `docs/DESIGN.md`: modules and interfaces.
 - `docs/adr/`: decisions. `docs/factory.md`: how work flows and who approves what.
+- `docs/open-points.md`: list of open points (LOP) with priorities. Update it when a pull request resolves or finds one.
 - `.claude/agents/`: the factory roles.
 
 ## Rules
