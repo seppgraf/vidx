@@ -4,6 +4,7 @@ Each marked test fails today. strict=True turns the run red as soon as one passe
 removed together with the fix. raises=AssertionError keeps errors in the simulation visible.
 """
 
+import os
 import signal
 import subprocess
 import time
@@ -17,17 +18,20 @@ def deviation(number):
 
 
 def lose_controller(start_vidx, *events):
-    """Return the last frame before the loss and all frames from 0.3 s after it."""
     vidx = start_vidx(events=[*CENTRED, *events], controller_lost=True)
     vidx.wait_for(lambda: vidx.records("controller_lost"), "controller loss")
-    lost = vidx.records("controller_lost")[0]["time"]
+    return frames_around(vidx, vidx.records("controller_lost")[0]["time"])
+
+
+def frames_around(vidx, lost):
+    """Return the last frame before the loss and all frames from 0.3 s after it."""
     vidx.wait_for(lambda: len([f for f in vidx.frames() if f.time > lost + 0.3]) >= 10,
                   "10 frames after the time limit")
     frames = vidx.frames()
     return [f for f in frames if f.time <= lost][-1], [f for f in frames if f.time > lost + 0.3]
 
 
-@pytest.mark.req("REQ-STP-01")
+@pytest.mark.req("REQ-STP-01", "REQ-STP-05")
 @deviation(1)
 def test_lamp_stops_when_the_controller_disconnects(start_vidx):
     before, after = lose_controller(start_vidx, pan(157), tilt(97), zoom(157), pan(157, after=0.5))
@@ -59,6 +63,26 @@ def test_output_continues_after_the_controller_disconnects(start_vidx):
     _, after = lose_controller(start_vidx, pan(CENTRE, after=0.3))
     assert all(f.channel == 1 and len(f.values) == 512 for f in after)
     assert all(b.time - a.time >= 0.099 for a, b in zip(after, after[1:], strict=False))
+
+
+@pytest.mark.req("REQ-STP-06")
+@deviation(1)
+def test_killed_input_process_counts_as_controller_loss(start_vidx):
+    vidx = start_vidx(events=[*CENTRED, light_button(1), pan(157)])
+    vidx.wait_for_frames(5)
+    os.kill(vidx.records("controller_open")[0]["pid"], signal.SIGKILL)
+    before, after = frames_around(vidx, time.monotonic())
+    assert before.light == (255, 255)
+    assert len({f.pan for f in after}) == 1
+    assert {f.light for f in after} == {(0, 0)}
+
+
+@pytest.mark.req("REQ-STP-07")
+def test_silent_controller_does_not_count_as_lost(start_vidx):
+    vidx = start_vidx(events=[*CENTRED, light_button(1), pan(157)])
+    frames = vidx.wait_for_frames(30)[-5:]
+    assert all(20 <= b.pan - a.pan <= 21 for a, b in zip(frames, frames[1:], strict=False))
+    assert {f.light for f in frames} == {(255, 255)}
 
 
 @deviation(2)

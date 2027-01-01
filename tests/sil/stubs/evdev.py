@@ -14,7 +14,7 @@ class InputDevice:
 
     def __init__(self, path):
         self.scenario = json.loads(os.environ["VIDX_SIL"])
-        log("controller_open", path=path)
+        log("controller_open", path=path, pid=os.getpid())
 
     def read_loop(self):
         for delay, event_type, code, value in self.scenario["events"]:
