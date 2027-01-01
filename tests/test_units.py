@@ -152,7 +152,8 @@ def _take_the_lock(state, go, locked):
 
 
 @pytest.mark.req("REQ-STP-09")
-def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypatch):
+@pytest.mark.parametrize("locked_before", ["read", "consume"])
+def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypatch, locked_before):
     class EndLoop(Exception):
         pass
 
@@ -165,13 +166,29 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
     monkeypatch.setitem(sys.modules, "pyudmx",
                         SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
 
+    def cycles_sent():
+        return device.send_multi_value.call_count - 1  # without the startup frame
+
+    def kill_writer_while_it_holds_the_lock():
+        go.set()
+        assert locked.wait(5)
+        writer.kill()
+        writer.join()
+
+    read = state.read
+
+    def read_then_lock(timeout):
+        snapshot = read(timeout)
+        if locked_before == "consume" and cycles_sent() == 3:
+            kill_writer_while_it_holds_the_lock()
+        return snapshot
+
+    monkeypatch.setattr(state, "read", read_then_lock)
+
     def between_cycles(_):
-        cycles = device.send_multi_value.call_count - 1  # without the startup frame
-        if cycles == 3:
-            go.set()
-            assert locked.wait(5)
-            writer.kill()
-            writer.join()
+        cycles = cycles_sent()
+        if locked_before == "read" and cycles == 3:
+            kill_writer_while_it_holds_the_lock()
         if cycles == 5:  # the main process notices the loss a little later
             controller_lost.set()
         if cycles == 8:

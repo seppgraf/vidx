@@ -98,11 +98,8 @@ def main() -> None:
     p_dmx.start()
     p_input.join()  # returns however the input process ended, even if it was killed
     controller_lost.set()
-    print("Controller lost: the lamp holds its position with the light off. Restart VIDX to continue.",
-          flush=True)
+    print("Controller lost. Restart VIDX to continue.", flush=True)
     p_dmx.join()
-
-    print(shared_state.read())
 
 
 if __name__ == "__main__":
