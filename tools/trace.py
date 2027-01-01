@@ -33,9 +33,11 @@ def read_tests(root: Path) -> dict[str, list[str]]:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.FunctionDef):
                 continue
-            for mark in node.decorator_list:
-                if isinstance(mark, ast.Call) and ast.unparse(mark.func) == "pytest.mark.req":
-                    for arg in mark.args:
+            # Walking also finds marks on single parameter sets: pytest.param(..., marks=...).
+            calls = [n for d in node.decorator_list for n in ast.walk(d) if isinstance(n, ast.Call)]
+            for call in calls:
+                if ast.unparse(call.func) == "pytest.mark.req":
+                    for arg in call.args:
                         tests[ast.literal_eval(arg)].append(node.name)
     return dict(tests)
 

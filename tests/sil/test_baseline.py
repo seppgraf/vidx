@@ -42,7 +42,7 @@ def test_controller_is_read_from_event4(start_vidx):
     assert [r["path"] for r in vidx.records("controller_open")] == ["/dev/input/event4"]
 
 
-@pytest.mark.req("REQ-SYS-03", "REQ-SYS-04", "REQ-MOV-07", "REQ-LGT-01")
+@pytest.mark.req("REQ-SYS-03", "REQ-SYS-04", "REQ-MOV-10", "REQ-ZOM-07", "REQ-LGT-01")
 @pytest.mark.parametrize("first, second", [(pan(CENTRE), tilt(CENTRE, after=0.6)),
                                            (tilt(CENTRE), pan(CENTRE, after=0.6))])
 def test_start_waits_for_pan_and_tilt(start_vidx, first, second):
@@ -55,10 +55,12 @@ def test_start_waits_for_pan_and_tilt(start_vidx, first, second):
 
 
 # A deflection of 20 moves 20² × 0.05 + 0.1 = 20.1 per cycle, seen as 20 or 21 in whole numbers.
-@pytest.mark.req("REQ-MOV-02", "REQ-MOV-04", "REQ-MOV-05")
+@pytest.mark.req("REQ-MOV-08")
 @pytest.mark.parametrize("event, axis, direction", [
-    (pan(157, after=0.3), "pan", 1), (pan(97, after=0.3), "pan", -1),
-    (tilt(157, after=0.3), "tilt", -1), (tilt(97, after=0.3), "tilt", 1),
+    pytest.param(pan(157, after=0.3), "pan", 1, marks=pytest.mark.req("REQ-MOV-04")),
+    pytest.param(pan(97, after=0.3), "pan", -1, marks=pytest.mark.req("REQ-MOV-05")),
+    pytest.param(tilt(157, after=0.3), "tilt", -1, marks=pytest.mark.req("REQ-MOV-06")),
+    pytest.param(tilt(97, after=0.3), "tilt", 1, marks=pytest.mark.req("REQ-MOV-07")),
 ])
 def test_stick_moves_one_axis_in_the_specified_direction(start_vidx, event, axis, direction):
     vidx = start_vidx(events=[*CENTRED, event])
@@ -69,9 +71,10 @@ def test_stick_moves_one_axis_in_the_specified_direction(start_vidx, event, axis
     assert sum(steps) * direction == pytest.approx(20.1 * len(steps), abs=1)
     other = "tilt" if axis == "pan" else "pan"
     assert {getattr(f, other) for f in frames} == {0x7F00}
+    assert {f.zoom for f in frames} == {0}
 
 
-@pytest.mark.req("REQ-MOV-06")
+@pytest.mark.req("REQ-ZOM-01", "REQ-ZOM-02", "REQ-ZOM-03", "REQ-ZOM-06")
 def test_zoom_steps_and_limits(start_vidx):
     vidx = start_vidx(events=[*CENTRED, zoom(255, after=0.2), zoom(0, after=2.0)])
     vidx.wait_for(lambda: any(f.zoom == 255 for f in vidx.frames()) and vidx.frames()[-1].zoom == 0,
@@ -86,7 +89,17 @@ def test_zoom_steps_and_limits(start_vidx):
     assert set(falling[12:]) == {0}
 
 
-@pytest.mark.req("REQ-MOV-06")
+@pytest.mark.req("REQ-ZOM-04")
+def test_zoom_holds_its_value_in_the_dead_zone(start_vidx):
+    vidx = start_vidx(events=[*CENTRED, zoom(157, after=0.2), zoom(137, after=0.5), zoom(117, after=0.5)])
+    frames = vidx.wait_for_frames(18)
+    held = frames[-1].zoom
+    assert held > 0
+    # Both limits of the dead zone together last at least 8 frames; rising values come before them.
+    assert {f.zoom for f in frames[-8:]} == {held}
+
+
+@pytest.mark.req("REQ-ZOM-05")
 def test_zoom_step_is_truncated_toward_zero(start_vidx):
     # 106 is a deflection of -11 and gives -2.2; 148 is 11 and gives 2.2.
     vidx = start_vidx(events=[*CENTRED, zoom(148, after=0.2), zoom(106, after=1.0)])

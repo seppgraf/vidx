@@ -7,8 +7,9 @@ This spec describes what the code at commit `479ea75` does. It was derived from 
 ## Terms
 
 - **Axis value**: controller position from 0 to 255. The code assumes a centre of 127.
-- **Deflection**: distance of an axis value from the dead zone. It is 0 from 117 to 137, `value - 137` above and `value - 117` below.
-- **Cycle**: one pass of the DMX loop.
+- **Dead zone**: range of axis values around the centre in which nothing moves. REQ-MOV-01 to REQ-MOV-03 define it.
+- **Deflection**: how far an axis value is outside the dead zone: `value - DEAD_ZONE_MAX` above it, `DEAD_ZONE_MIN - value` below it, and 0 inside.
+- **Cycle**: one pass of the DMX loop. It lasts the 0.1 s wait from REQ-DMX-07 plus the time for calculation and USB transfer. Today there is a lower limit of 0.1 s but no upper limit (DEV-07).
 - **Position**: 16-bit pan or tilt target from 0 to 65535.
 
 ## Input
@@ -31,17 +32,32 @@ This spec describes what the code at commit `479ea75` does. It was derived from 
 | REQ-STA-04 | Consuming a pending press shall report it once and clear it in the same step. | `SharedState.consume` | Unit |
 | REQ-STA-05 | Values written by the input process shall be visible in the DMX process. | `SharedState` | Unit |
 
-## Movement
+## Pan and tilt
 
 | Id | Requirement | Source | Level |
 | --- | --- | --- | --- |
-| REQ-MOV-01 | Pan and tilt shall not move while their axis value is between 117 and 137. | `main.py` `axis_distance` | Unit |
-| REQ-MOV-02 | Outside the dead zone, pan and tilt shall move by `deflection² × 0.05 + 0.1` per cycle. | `main.py` `move_axis` | Unit |
-| REQ-MOV-03 | Pan and tilt positions shall stay within 0 to 65535. | `main.py` `move_axis` | Unit |
-| REQ-MOV-04 | A pan axis value above 137 shall increase the pan position, and one below 117 shall decrease it. | `main.py` `dmx_process` | SIL |
-| REQ-MOV-05 | A tilt axis value above 137 shall decrease the tilt position, and one below 117 shall increase it. | `main.py` `dmx_process` | SIL |
-| REQ-MOV-06 | Zoom shall change per cycle by deflection × 0.2, truncated toward zero, and stay within 0 to 255. | `main.py` `dmx_process` | SIL |
-| REQ-MOV-07 | Pan and tilt shall start from position 32512 (0x7F00) and zoom from 0 when the control loop begins. | `dmx.py` `MovingHeadState` | SIL |
+| REQ-MOV-01 | VIDX shall have a dead zone from `DEAD_ZONE_MIN` to `DEAD_ZONE_MAX`, both included, in which pan and tilt shall not move. | `main.py` `axis_distance` | Unit |
+| REQ-MOV-02 | `DEAD_ZONE_MIN` shall be the axis value 117. | `main.py` `axis_distance` | Unit |
+| REQ-MOV-03 | `DEAD_ZONE_MAX` shall be the axis value 137. | `main.py` `axis_distance` | Unit |
+| REQ-MOV-04 | While the pan axis value is above `DEAD_ZONE_MAX`, VIDX shall increase the pan position. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-05 | While the pan axis value is below `DEAD_ZONE_MIN`, VIDX shall decrease the pan position. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-06 | While the tilt axis value is above `DEAD_ZONE_MAX`, VIDX shall decrease the tilt position. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-07 | While the tilt axis value is below `DEAD_ZONE_MIN`, VIDX shall increase the tilt position. | `main.py` `dmx_process` | SIL |
+| REQ-MOV-08 | Outside the dead zone, the pan and tilt positions shall change by `deflection² × 0.05 + 0.1` per cycle. | `main.py` `move_axis` | Unit |
+| REQ-MOV-09 | Pan and tilt positions shall stay within 0 to 65535. | `main.py` `move_axis` | Unit |
+| REQ-MOV-10 | Pan and tilt shall start from position 32512 (0x7F00) when the control loop begins. | `dmx.py` `MovingHeadState` | SIL |
+
+## Zoom
+
+| Id | Requirement | Source | Level |
+| --- | --- | --- | --- |
+| REQ-ZOM-01 | The evdev axis with code 4 shall control the zoom channel of the fixture. | `inputs/evdev_source.py` `ABS_CODES`, `main.py` `dmx_process` | SIL |
+| REQ-ZOM-02 | While the zoom axis value is above `DEAD_ZONE_MAX`, VIDX shall increase zoom by the step in REQ-ZOM-05. | `main.py` `dmx_process` | SIL |
+| REQ-ZOM-03 | While the zoom axis value is below `DEAD_ZONE_MIN`, VIDX shall decrease zoom by the step in REQ-ZOM-05. | `main.py` `dmx_process` | SIL |
+| REQ-ZOM-04 | While the zoom axis value is in the dead zone, zoom shall not change. | `main.py` `dmx_process` | SIL |
+| REQ-ZOM-05 | The zoom step per cycle shall be `deflection × 0.2` without its decimal places. Deflections below 5 therefore give a step of 0 (DEV-08). | `main.py` `dmx_process` | SIL |
+| REQ-ZOM-06 | Zoom shall stay within 0 to 255. | `main.py` `dmx_process` | SIL |
+| REQ-ZOM-07 | Zoom shall start from 0 when the control loop begins. | `dmx.py` `MovingHeadState` | SIL |
 
 ## Light
 
@@ -92,6 +108,6 @@ These behaviours exist today and are probably not wanted. "Observed" means seen 
 
 Answers from Sebastian on 2026-12-27.
 
-- The tilt direction in REQ-MOV-05 is right as it is.
+- The tilt direction in REQ-MOV-06 and REQ-MOV-07 is right as it is.
 - The speed at full deflection is right. It takes about 9.4 s from one pan limit to the other.
 - When the controller disconnects (DEV-01), the light shall go off. Today it stays on. The change gets its own spec after the baseline is complete.

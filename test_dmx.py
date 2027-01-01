@@ -39,7 +39,7 @@ def test_fixture_accepts_another_channel_layout():
     assert fixture.serialize(MovingHeadState(zoom=255)) == [0] * 511 + [255]
 
 
-@pytest.mark.req("REQ-DMX-01", "REQ-SYS-03", "REQ-MOV-07", "REQ-LGT-01", "REQ-LGT-02")
+@pytest.mark.req("REQ-DMX-01", "REQ-SYS-03", "REQ-MOV-10", "REQ-ZOM-07", "REQ-LGT-01", "REQ-LGT-02")
 def test_dmx_loop_preserves_uking_startup_and_live_output(monkeypatch):
     class EndLoop(Exception):
         pass

@@ -56,7 +56,7 @@ def test_press_stays_pending_until_consumed_once(name):
     assert state.consume(name) is False
 
 
-@pytest.mark.req("REQ-MOV-01", "REQ-MOV-02")
+@pytest.mark.req("REQ-MOV-01", "REQ-MOV-02", "REQ-MOV-03", "REQ-MOV-08")
 def test_step_for_every_axis_value():
     for value in range(256):
         moved = main.move_axis(30000.0, main.axis_distance(value)) - 30000.0
@@ -68,7 +68,7 @@ def test_step_for_every_axis_value():
             assert moved == pytest.approx(-((117 - value) ** 2 * 0.05 + 0.1)), value
 
 
-@pytest.mark.req("REQ-MOV-03")
+@pytest.mark.req("REQ-MOV-09")
 def test_position_stops_at_both_limits():
     assert main.move_axis(65535 - 1.0, 118) == 65535
     assert main.move_axis(65535, 118) == 65535

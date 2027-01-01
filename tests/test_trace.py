@@ -12,5 +12,8 @@ def test_requirements_are_read_and_duplicates_reported(tmp_path):
 def test_marked_tests_are_found(tmp_path):
     (tmp_path / "test_x.py").write_text(
         'import pytest\n\n@pytest.mark.req("REQ-MOV-01", "REQ-MOV-02")\ndef test_a(): pass\n\n'
-        'def test_b(): pass\n')
-    assert read_tests(tmp_path) == {"REQ-MOV-01": ["test_a"], "REQ-MOV-02": ["test_a"]}
+        'def test_b(): pass\n\n'
+        '@pytest.mark.parametrize("x", [pytest.param(1, marks=pytest.mark.req("REQ-MOV-03"))])\n'
+        'def test_c(x): pass\n')
+    assert read_tests(tmp_path) == {
+        "REQ-MOV-01": ["test_a"], "REQ-MOV-02": ["test_a"], "REQ-MOV-03": ["test_c"]}
