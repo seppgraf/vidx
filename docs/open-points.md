@@ -29,7 +29,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |
-| LOP-08 | If only the main process is terminated, the other two keep controlling the lamp. There is no orderly shutdown (DEV-06). | High | Open |
+| LOP-08 | If only the main process is terminated, the other two keep controlling the lamp. There is no orderly shutdown (DEV-06). Under systemd the other two are ended as well, but the last frame sent can have the light on. | High | Open |
 | LOP-09 | The device and its value range are not checked. An unsuitable device can move the lamp at full speed (DEV-11). | High | Open |
 | LOP-10 | There is no emergency stop: no button stops the lamp and switches the light off. Sebastian decides whether one is wanted. | Medium | Open |
 | LOP-11 | When the DMX adapter is lost during operation, VIDX can no longer switch the light off and does not recover (DEV-02). Whether the lamp stays lit has not been tested. | High | Open |
@@ -40,6 +40,23 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-15 | The lamp makes a small jump after the startup frame (DEV-05). | Low | Open |
 | LOP-16 | The dead zone is wider for zoom and not centred for pan and tilt (DEV-08, DEV-09). | Low | Open |
 | LOP-17 | Six controls are recorded but have no effect (DEV-10). Use or remove them. | Low | Open |
+
+## Operation and recovery
+
+These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 and LOP-32, then LOP-30 with LOP-34, then LOP-33, then the rest by priority.
+
+| Id | Point | Priority | Status |
+| --- | --- | --- | --- |
+| LOP-30 | systemd does not restart VIDX after a failure, because `vidx.service` sets no `Restart=` and the default is `no`. Add `Restart=on-failure` with a `RestartSec=` of a few seconds: with the default of 0.1 s, a missing adapter would soon use up the allowed number of starts. Works only together with LOP-31. | Medium | Open |
+| LOP-31 | The main process does not notice that the DMX process has ended, so the service looks healthy without output. When both child processes have failed, VIDX ends with exit code 0, which systemd takes for success (observed). As soon as the DMX process ends, VIDX has to end the input process and then itself with an error. Otherwise it waits for the input process and never ends. This is the common cause of LOP-11 and LOP-28. | High | Open |
+| LOP-32 | A single failed USB transfer ends the DMX output for good, and the lamp is left with the last frame, possibly with the light on (observed). pyusb gives up a transfer after 1 s. Retry and reopen the adapter for a limited time, then end with an error. No SIL test covers an adapter that fails during operation. | High | Open |
+| LOP-33 | A DMX loop that hangs is not detected (observed), and the lamp is left with the last frame, possibly with the light on. `WatchdogSec=` in `vidx.service` could restart VIDX if the DMX process reports to systemd regularly, also while it waits for the first stick values (REQ-SYS-04). It needs `NotifyAccess=all`, because systemd otherwise accepts reports only from `start.sh`. Depends on LOP-30 and LOP-34. | High | Open |
+| LOP-34 | After an automatic restart the lamp would swing to its start position and follow a stick that is still deflected. Sebastian decides when it may move again, for example only after the stick was centred once. Same question as in LOP-06, and to be settled before LOP-30. | Medium | Open |
+| LOP-35 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX ignores it. If the release of a stick is lost, the lamp keeps moving until the next event of that axis. Read the current axis values again in this case. Found in the code, not observed. | High | Open |
+| LOP-36 | Status messages do not reach the systemd journal while VIDX runs, and are lost when it is stopped, because Python buffers them (observed with output to a file). Set `Environment=PYTHONUNBUFFERED=1` in `vidx.service`. | Medium | Open |
+| LOP-37 | The number in `/dev/input/event4` can change after a reconnect or reboot. Linux also creates a motion sensor device for a PS4 controller, which uses the same axis codes as pan and tilt with a far larger range, so opening it would trigger LOP-09. Find the controller by its name and capabilities instead. | High | Open |
+| LOP-38 | The service runs as root. Use an own user with access to only the controller and the adapter. | Low | Open |
+| LOP-39 | It is not known what happens when the Raspberry Pi itself freezes or loses power: whether its hardware watchdog is on, and what the adapter and the lamp do without new data. Until then the light may stay on. Test it on the real hardware. | High | Open |
 
 ## Specification
 
