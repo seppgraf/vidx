@@ -1,0 +1,20 @@
+# Specifications
+
+These files say what VIDX does. Code, tests and reviews refer to them.
+
+## Rules
+
+- One row is one requirement: an observable behaviour with values, limits and units.
+- Ids have the form `REQ-<AREA>-<two digits>`. An id is never reused, even after its requirement is removed.
+- "Shall" is binding. How the code achieves it belongs in `docs/DESIGN.md`.
+- Every requirement names the lowest test level that can prove it: Unit, SIL, HIL or Lamp.
+- Known weaknesses get a `DEV-<two digits>` id. They describe what happens today, not what is wanted.
+- Merging a pull request with a spec approves the spec. Every spec on `main` is therefore approved.
+
+`uv run python tools/trace.py` shows which requirement has a test. Mark a test with a requirement only if the test covers all of it.
+
+| File | Content | Status |
+| --- | --- | --- |
+| [001-baseline.md](001-baseline.md) | Behaviour of the code at commit `479ea75` | Approved with pull request 7 |
+
+New specs start from [template.md](template.md).

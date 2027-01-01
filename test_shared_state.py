@@ -1,7 +1,8 @@
 import multiprocessing as mp
+
 import pytest
-from shared_state import (ARRAY_SIZE, ControllerState, SharedState, deserialize,
-                          serialize)
+
+from shared_state import ARRAY_SIZE, ControllerState, SharedState, deserialize, serialize
 
 
 def test_round_trip():
@@ -9,6 +10,7 @@ def test_round_trip():
     assert deserialize(serialize(s)) == s
 
 
+@pytest.mark.req("REQ-STA-01")
 def test_clamps_and_size():
     raw = serialize(ControllerState(tilt=999, pan=-5, action_1=7))
     assert len(raw) == ARRAY_SIZE
@@ -20,6 +22,7 @@ def test_deserialize_too_short():
         deserialize([0])
 
 
+@pytest.mark.req("REQ-STA-03", "REQ-STA-04")
 def test_latch_consume():
     st = SharedState()
     st.set("light_toggle", 1)
@@ -35,6 +38,7 @@ def _writer(st):
     st.set("zoom", 42)
 
 
+@pytest.mark.req("REQ-STA-05")
 def test_cross_process():
     st = SharedState()
     p = mp.Process(target=_writer, args=(st,))

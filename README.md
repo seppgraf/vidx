@@ -19,10 +19,10 @@ vidx bridges the gap between gaming controllers and professional lighting contro
 
 ### Software
 - **Operating System**: Linux (requires evdev input subsystem)
-- **Python**: Python 3.x
+- **Python**: Python 3.11 or newer
 - **Python Libraries**:
   - `evdev` - Linux input device event handling
-  - `pyudmx` - USB DMX controller interface
+  - `udmx-pyusb` - USB DMX controller interface (provides the module `pyudmx`)
 
 ## Installation
 
@@ -31,16 +31,20 @@ vidx bridges the gap between gaming controllers and professional lighting contro
 sudo apt-get install python3 python3-pip
 ```
 
-2. Install Python dependencies:
-```bash
-pip3 install evdev pyudmx
-```
-
-3. Clone the repository:
+2. Clone the repository:
 ```bash
 git clone https://github.com/seppgraf/vidx.git
 cd vidx
 ```
+
+3. Install the Python dependencies:
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install evdev udmx-pyusb
+```
+
+For development, install [uv](https://docs.astral.sh/uv/) and run `uv sync`. It installs the locked versions and the test tools.
 
 ## Usage
 
@@ -56,9 +60,9 @@ Find your input device:
 ls /dev/input/event*
 ```
 
-If your joystick is not on `/dev/input/event4`, edit `main.py` and update the `device_path` variable:
+If your joystick is not on `/dev/input/event4`, edit `inputs/evdev_source.py` and change the default of `device_path`:
 ```python
-device_path = '/dev/input/eventX'  # Replace X with your device number
+def __init__(self, device_path="/dev/input/eventX"):  # Replace X with your device number
 ```
 
 Set appropriate permissions:
@@ -89,11 +93,14 @@ Only one fixture is controlled at a time. `uking-zq02356` is the only built-in p
 
 ## Integration with QLC+
 
-vidx sends DMX signals directly to the hardware controller. It can run alongside QLC+ for additional control or monitoring capabilities. Configure QLC+ to work with your DMX setup as needed.
+Do not let vidx and QLC+ use the same DMX adapter. vidx writes all 512 channels about ten times a second and sets every channel outside its own fixture to 0, which switches off other fixtures on that adapter.
 
 ## Documentation
 
-For a comprehensive overview of the system architecture, design patterns, technical details, and DMX channel mappings, see [ARCHITECTURE.md](ARCHITECTURE.md).
+- [specs/](specs/README.md): what VIDX does, as numbered requirements, and its known weaknesses
+- [ARCHITECTURE.md](ARCHITECTURE.md): processes, hardware, channel mapping and deployment
+- [docs/DESIGN.md](docs/DESIGN.md): modules and interfaces
+- [docs/factory.md](docs/factory.md): how changes are made
 
 ## License
 
