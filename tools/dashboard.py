@@ -115,7 +115,8 @@ def build(tests: list[Test], requirements: dict[str, str], points: list[tuple[st
     for area in dict.fromkeys(req.split("-")[1] for req in requirements):
         members = [req for req in requirements if req.split("-")[1] == area]
         levels = [sum(any(t.level == level for t in by_requirement[r]) for r in members) for level in LEVELS]
-        areas.append([f"{AREAS.get(area, '')} {area}".strip(), str(len(members)), str(sum(status[r] == "Passed" for r in members)),
+        areas.append([f"{AREAS.get(area, '')} {area}".strip(), str(len(members)),
+                      str(sum(status[r] == "Passed" for r in members)),
                       *map(str, levels)])
 
     details = [[req, text(requirements[req]), badge(status[req]),
@@ -132,7 +133,8 @@ def build(tests: list[Test], requirements: dict[str, str], points: list[tuple[st
             ["Area", "Requirements", "Verified", "With unit test", "With SIL test"], areas),
         "<h2>Open points</h2>" + table(
             ["Id", "Point", "Priority"], [[i, text(t), p] for i, t, p in points]),
-        "<h2>Known weaknesses with a test</h2><p>Each test describes the wanted behaviour that VIDX does not have yet. "
+        "<h2>Known weaknesses with a test</h2>"
+        "<p>Each test describes the wanted behaviour that VIDX does not have yet. "
         "The DEV ids are explained in <code>specs/001-baseline.md</code>.</p>" + table(
             ["Id", "Test", "Level"], [[escape(t.reason), escape(t.name), t.level] for t in weaknesses]),
         "<h2>All requirements</h2>" + table(
