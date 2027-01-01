@@ -30,8 +30,9 @@ Dotted arrows are hardware libraries, imported only when the process needs them.
 | --- | --- |
 | `InputSource.run(state)` | Blocks, and calls `state.set(name, value)` for each control change |
 | `SharedState.set(name, value)` | Limits the value to its range. For toggles, only a value other than 0 has an effect |
-| `SharedState.read()` | Returns a `ControllerState` snapshot taken under one lock |
-| `SharedState.consume(name)` | Returns whether a toggle was pending and clears it, under one lock |
+| `SharedState.read(timeout)` | Returns a `ControllerState` snapshot taken under one lock. Raises `TimeoutError` if the lock is not free in time |
+| `SharedState.consume(name, timeout)` | Returns whether a toggle was pending and clears it, under one lock. Same timeout |
+| `controller_lost` | `multiprocessing.Event`. The main process sets it once, when the input process has ended. It is never cleared |
 | `FixtureProfile.encode(state)` | Returns `channel_count` bytes in fixture channel order |
 | `Fixture.serialize(state)` | Returns 512 values with the profile output at the start address |
 | `uDMXDevice.send_multi_value(channel, values)` | External. Raises `ValueError` if `open()` found no adapter. `open()` reports that only by returning `False`, which VIDX does not check |
@@ -60,8 +61,12 @@ sequenceDiagram
     C->>I: event
     I->>S: set(name, value)
     loop every cycle
-        D->>S: read, consume(light_toggle)
-        D->>D: move, serialize
+        alt controller_lost is set
+            D->>D: keep position, light off
+        else
+            D->>S: read, consume(light_toggle)
+            D->>D: move
+        end
         D->>U: send_multi_value(1, 512 values)
         D->>D: sleep 0.1 s
     end
@@ -81,4 +86,4 @@ The SIL tests in `tests/sil/` place replacement modules on `PYTHONPATH` and so r
 
 - `main.py` mixes start-up, movement calculation and output. Separating them is a candidate for the refactoring phase.
 - The input source is fixed to `evdev` in `main()`, and its device path cannot be set from outside.
-- No process watches the other. See DEV-01 to DEV-03 in `specs/001-baseline.md`.
+- The main process watches only the input process (ADR 0003). Nobody watches the DMX process or the main process. See DEV-02, DEV-03 and DEV-06 in `specs/001-baseline.md`.

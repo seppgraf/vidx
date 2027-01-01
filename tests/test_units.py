@@ -1,7 +1,9 @@
-"""Unit tests for specs/001-baseline.md."""
+"""Unit tests for the specs."""
 
+import multiprocessing as mp
 import sys
 import threading
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -137,6 +139,79 @@ def test_several_presses_in_one_cycle_switch_the_light_once(monkeypatch):
 
     monkeypatch.setattr(main, "sleep", between_cycles)
     with pytest.raises(EndLoop):
-        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]))
+        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), mp.Event())
     dimmer = [call.args[1][7] for call in device.send_multi_value.call_args_list]
     assert dimmer == [0, 0, 255, 255]
+
+
+def _take_the_lock(state, go, locked):
+    go.wait()
+    state.array.get_lock().acquire()
+    locked.set()
+    time.sleep(60)
+
+
+@pytest.mark.req("REQ-STP-09")
+@pytest.mark.parametrize("locked_before", ["read", "consume"])
+def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypatch, locked_before):
+    class EndLoop(Exception):
+        pass
+
+    state, go, locked, controller_lost = SharedState(), mp.Event(), mp.Event(), mp.Event()
+    for name, value in (("pan", 157), ("tilt", 127), ("light_toggle", 1)):
+        state.set(name, value)
+    writer = mp.Process(target=_take_the_lock, args=(state, go, locked), daemon=True)
+    writer.start()
+    device = Mock()
+    monkeypatch.setitem(sys.modules, "pyudmx",
+                        SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
+
+    def cycles_sent():
+        return device.send_multi_value.call_count - 1  # without the startup frame
+
+    def kill_writer_while_it_holds_the_lock():
+        go.set()
+        assert locked.wait(5)
+        writer.kill()
+        writer.join()
+
+    read = state.read
+
+    def read_then_lock(timeout):
+        snapshot = read(timeout)
+        if locked_before == "consume" and cycles_sent() == 3:
+            kill_writer_while_it_holds_the_lock()
+        return snapshot
+
+    monkeypatch.setattr(state, "read", read_then_lock)
+
+    durations = []
+    cycle_start = time.monotonic()
+
+    def between_cycles(_):
+        nonlocal cycle_start
+        durations.append(time.monotonic() - cycle_start)
+        cycles = cycles_sent()
+        if locked_before == "read" and cycles == 3:
+            kill_writer_while_it_holds_the_lock()
+        if cycles == 5:  # the main process notices the loss a little later
+            controller_lost.set()
+        if cycles == 8:
+            raise EndLoop
+        cycle_start = time.monotonic()
+
+    def run():
+        with pytest.raises(EndLoop):
+            main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), controller_lost)
+        finished.set()
+
+    monkeypatch.setattr(main, "sleep", between_cycles)
+    finished = threading.Event()
+    threading.Thread(target=run, daemon=True).start()
+    assert finished.wait(10), "the DMX loop is blocked"
+    # With the real wait of 0.1 s after each cycle, this keeps the reaction within 0.3 s.
+    assert max(durations) < 0.2
+    frames = [call.args[1] for call in device.send_multi_value.call_args_list][1:]
+    pan = [f[0] * 256 + f[1] for f in frames]
+    assert pan[0] < pan[1] < pan[2] and set(pan[3:]) == {pan[2]}
+    assert [f[7] for f in frames] == [255] * 5 + [0] * 3

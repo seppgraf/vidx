@@ -1,3 +1,4 @@
+import multiprocessing as mp
 import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -61,7 +62,7 @@ def test_dmx_loop_preserves_uking_startup_and_live_output(monkeypatch):
 
     monkeypatch.setattr(main, "sleep", advance_input)
     with pytest.raises(EndLoop):
-        main.dmx_process(state, Fixture(UKING))
+        main.dmx_process(state, Fixture(UKING), mp.Event())
 
     sent = [call.args for call in device.send_multi_value.call_args_list]
     assert sent == [

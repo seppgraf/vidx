@@ -33,7 +33,7 @@ InputSource (inputs/) ── set(control) ──► shared Array[10] (via Shared
                          Moving-head fixture
 ```
 
-The main process joins both children. There is no coordinated shutdown protocol; both child processes are expected to keep running.
+The main process waits for the input process. When it ends for any reason, the main process sets the `controller_lost` event, and the DMX loop then holds the position and switches the light off (`specs/002-safe-stop.md`, ADR 0003). There is no coordinated shutdown protocol; both child processes are expected to keep running.
 
 ## 3. Input processing and shared state
 
@@ -131,7 +131,7 @@ The launcher and unit are separate from the Python process architecture: systemd
 
 - One hardcoded input device and one DMX interface/fixture are supported.
 - Controller mappings, movement thresholds, and deployment paths are not configurable at launch.
-- When the controller disconnects during a movement, the last axis values stay active and the lamp keeps moving to its limit (DEV-01 in `specs/001-baseline.md`, which lists all known deviations).
+- After the controller disconnects, the lamp stops and goes dark, but VIDX has to be restarted before the controller works again (DEV-01 in `specs/001-baseline.md`, which lists all known deviations).
 - Startup waits indefinitely for nonzero pan and tilt inputs; no timeout or user-facing failure handling is implemented.
 - Device-open errors, disconnections, DMX-send failures, and child-process failures are not recovered or reported through a structured logging system.
 - There is no signal-driven shutdown path or explicit DMX device close in the control loop.

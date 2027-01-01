@@ -93,7 +93,7 @@ These behaviours exist today and are probably not wanted. "Observed" means seen 
 
 | Id | What happens today | Evidence |
 | --- | --- | --- |
-| DEV-01 | When the controller disconnects, the last axis values stay active. The lamp keeps moving to its limit, and the light stays as it was. VIDX does not reconnect, so controller input stays dead until VIDX is restarted. | Observed |
+| DEV-01 | After the controller disconnects, VIDX does not reconnect. Controller input stays dead until VIDX is restarted. At the baseline the lamp also kept moving with the light on, which [002-safe-stop.md](002-safe-stop.md) has fixed. | Observed |
 | DEV-02 | When the DMX adapter is missing at start or lost during operation, the DMX process ends with an error, but VIDX keeps running without output and does not recover. | Observed |
 | DEV-03 | When the controller is missing at start, VIDX sends the startup frame and then waits forever. | Observed |
 | DEV-04 | If pan or tilt is held exactly at 0 at start, the control loop does not begin. | Observed |
@@ -112,4 +112,4 @@ Answers from Sebastian on 2026-12-27 and 2027-01-01.
 
 - The tilt direction in REQ-MOV-06 and REQ-MOV-07 is right as it is.
 - The speed at full deflection is right. It takes about 9.4 s from one pan limit to the other.
-- When the controller disconnects (DEV-01), pan, tilt and zoom shall hold their position and the light shall go off. Today the lamp keeps moving and the light stays as it was. The change gets its own spec after the baseline is complete.
+- When the controller disconnects (DEV-01), pan, tilt and zoom shall hold their position and the light shall go off. [002-safe-stop.md](002-safe-stop.md) specifies this.

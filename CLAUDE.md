@@ -20,7 +20,7 @@ Python program that turns game controller input into DMX for one moving head. It
 ## Rules
 
 - Behaviour changes start in `specs/`, and Sebastian approves the spec before code is written.
-- Until the baseline tests are complete, do not change product code (`main.py`, `dmx.py`, `shared_state.py`, `inputs/`). See `docs/adr/0001-baseline-before-change.md`.
+- The baseline is complete (`docs/adr/0001-baseline-before-change.md`). Change product code (`main.py`, `dmx.py`, `shared_state.py`, `inputs/`) only for an approved spec.
 - Mark each test with the requirement it verifies: `@pytest.mark.req("REQ-MOV-01")`.
 - Do not weaken, skip or delete a test to get green. If a test is wrong, say why in the pull request.
 - Import `evdev` and `pyudmx` only inside the function that needs them, so tests run without hardware.
