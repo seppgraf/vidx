@@ -108,8 +108,8 @@ These behaviours exist today and are probably not wanted. "Observed" means seen 
 
 ## Decisions
 
-Answers from Sebastian on 2026-12-27.
+Answers from Sebastian on 2026-12-27 and 2027-01-01.
 
 - The tilt direction in REQ-MOV-06 and REQ-MOV-07 is right as it is.
 - The speed at full deflection is right. It takes about 9.4 s from one pan limit to the other.
-- When the controller disconnects (DEV-01), the light shall go off. Today it stays on. The change gets its own spec after the baseline is complete.
+- When the controller disconnects (DEV-01), pan, tilt and zoom shall hold their position and the light shall go off. Today the lamp keeps moving and the light stays as it was. The change gets its own spec after the baseline is complete.
