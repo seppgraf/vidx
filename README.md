@@ -101,6 +101,7 @@ Do not let vidx and QLC+ use the same DMX adapter. vidx writes all 512 channels 
 - [ARCHITECTURE.md](ARCHITECTURE.md): processes, hardware, channel mapping and deployment
 - [docs/DESIGN.md](docs/DESIGN.md): modules and interfaces
 - [docs/factory.md](docs/factory.md): how changes are made
+- [Dashboard](https://seppgraf.github.io/vidx/): test results, requirement coverage and open points
 
 ## License
 

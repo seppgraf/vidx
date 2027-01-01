@@ -36,6 +36,7 @@ select = ["B", "E", "F", "I"]
 
 [tool.mypy]
 files = ["main.py", "tools"]
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 module = ["evdev.*", "pyudmx.*"]

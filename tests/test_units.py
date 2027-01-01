@@ -166,6 +166,9 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
     monkeypatch.setitem(sys.modules, "pyudmx",
                         SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
 
+    durations = []
+    cycle_start = time.monotonic()
+
     def cycles_sent():
         return device.send_multi_value.call_count - 1  # without the startup frame
 
@@ -178,15 +181,14 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
     read = state.read
 
     def read_then_lock(timeout):
+        nonlocal cycle_start
         snapshot = read(timeout)
         if locked_before == "consume" and cycles_sent() == 3:
             kill_writer_while_it_holds_the_lock()
+            cycle_start = time.monotonic()  # the work of the test does not count
         return snapshot
 
     monkeypatch.setattr(state, "read", read_then_lock)
-
-    durations = []
-    cycle_start = time.monotonic()
 
     def between_cycles(_):
         nonlocal cycle_start

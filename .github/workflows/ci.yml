@@ -34,9 +34,16 @@ jobs:
       - name: Types
         run: uv run mypy
       - name: Tests
-        run: uv run pytest --cov=. --cov-report=term
+        run: uv run pytest --cov=. --cov-report=term --junitxml=report.xml
       - name: Requirement coverage
         run: uv run python tools/trace.py --strict >> "$GITHUB_STEP_SUMMARY"
+      - name: Dashboard
+        if: ${{ !cancelled() && matrix.python == '3.13' }}
+        run: uv run python tools/dashboard.py report.xml site/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: ${{ !cancelled() && matrix.python == '3.13' }}
+        with:
+          path: site
 
   # One stable name to require in the branch rule, whatever the matrix holds.
   ci-ok:
@@ -46,3 +53,19 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: test "${{ needs.checks.result }}" = success
+
+  # Publishes the dashboard, also when a test failed on main. Needs Settings, Pages, Source: GitHub Actions.
+  dashboard:
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
