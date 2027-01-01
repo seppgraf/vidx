@@ -1,7 +1,9 @@
-"""Build the dashboard, one static HTML page, from a JUnit report, specs/ and docs/open-points.md.
+"""Build the dashboard, one static HTML page, from JUnit reports, specs/ and docs/open-points.md.
 
-    uv run pytest --junitxml=report.xml
-    uv run python tools/dashboard.py report.xml site/index.html
+    uv run pytest --junitxml=reports/local.xml
+    uv run python tools/dashboard.py reports site/index.html
+
+Each report is named after the environment it comes from. A test counts as its worst result in any of them.
 """
 
 import argparse
@@ -26,6 +28,7 @@ LEVELS = ["Unit", "SIL"]
 AREAS = {"INP": "Input", "STA": "Shared state", "MOV": "Pan and tilt", "ZOM": "Zoom", "LGT": "Light",
          "DMX": "DMX output", "SYS": "Start", "STP": "Safe stop"}
 # Status -> (CSS class, symbol). The symbol keeps the meaning without colour.
+WORST_FIRST = ["Failed", "Skipped", "Expected failure", "Passed"]
 STATUS = {"Passed": ("good", "✓"), "Failed": ("bad", "✕"), "No test": ("bad", "–"),
           "Skipped": ("warn", "!"), "Expected failure": ("warn", "!")}
 
@@ -37,6 +40,7 @@ class Test:
     status: str
     reason: str
     requirements: list[str]
+    environments: list[str]  # where it had this status
 
 
 def read_report(path: Path) -> list[Test]:
@@ -51,14 +55,27 @@ def read_report(path: Path) -> list[Test]:
             reason = skipped.get("message", "")
         level = "SIL" if case.get("classname", "").startswith("tests.sil.") else "Unit"
         requirements = [p.get("value", "") for p in case.iter("property") if p.get("name") == "req"]
-        tests.append(Test(case.get("name", ""), level, status, reason, requirements))
+        tests.append(Test(case.get("name", ""), level, status, reason, requirements, [path.stem]))
     return tests
+
+
+def merge(reports: list[list[Test]]) -> list[Test]:
+    """One entry per test, with its worst result in any environment."""
+    merged: dict[tuple[str, str], Test] = {}
+    for test in (test for report in reports for test in report):
+        key = (test.level, test.name)
+        known = merged.get(key)
+        if known is None or WORST_FIRST.index(test.status) < WORST_FIRST.index(known.status):
+            merged[key] = test
+        elif test.status == known.status:
+            known.environments += test.environments
+    return list(merged.values())
 
 
 def requirement_status(tests: list[Test]) -> str:
     """The worst status of its tests, because one failure is enough to break a requirement."""
     found = {test.status for test in tests}
-    return next((s for s in ["Failed", "Skipped", "Expected failure", "Passed"] if s in found), "No test")
+    return next((s for s in WORST_FIRST if s in found), "No test")
 
 
 def read_open_points(path: Path) -> list[tuple[str, str, str]]:
@@ -115,7 +132,7 @@ def build(tests: list[Test], requirements: dict[str, str], points: list[tuple[st
     for area in dict.fromkeys(req.split("-")[1] for req in requirements):
         members = [req for req in requirements if req.split("-")[1] == area]
         levels = [sum(any(t.level == level for t in by_requirement[r]) for r in members) for level in LEVELS]
-        areas.append([f"{AREAS.get(area, '')} {area}".strip(), str(len(members)),
+        areas.append([f"{AREAS[area]} ({area})" if area in AREAS else area, str(len(members)),
                       str(sum(status[r] == "Passed" for r in members)),
                       *map(str, levels)])
 
@@ -126,8 +143,9 @@ def build(tests: list[Test], requirements: dict[str, str], points: list[tuple[st
     sections = []
     if failed:
         sections.append("<h2>Failed tests</h2>" + table(
-            ["Test", "Level", "Requirements"],
-            [[escape(t.name), t.level, ", ".join(t.requirements)] for t in failed]))
+            ["Test", "Level", "Requirements", "Failed in"],
+            [[escape(t.name), t.level, ", ".join(t.requirements), escape(", ".join(t.environments))]
+             for t in failed]))
     sections += [
         "<h2>Requirements by area</h2>" + table(
             ["Area", "Requirements", "Verified", "With unit test", "With SIL test"], areas),
@@ -190,9 +208,11 @@ td:first-child, .badge {{ white-space: nowrap; }}
 """
 
 
-def describe_source() -> str:
-    """Time of the run and, on GitHub, links to the commit and the run."""
-    line = f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC"
+def describe_source(environments: list[str], result: str) -> str:
+    """Result and environments of the checks and, on GitHub, links to the commit and the run."""
+    line = (f"{badge('Passed' if result == 'success' else 'Failed')} All checks including lint and types, "
+            f"tests in {escape(', '.join(environments)) or 'no environment'}<br>") if result else ""
+    line += f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC"
     env = os.environ
     if "GITHUB_RUN_ID" in env:
         url = escape(f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}")
@@ -204,12 +224,15 @@ def describe_source() -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("report", type=Path, help="JUnit report written by pytest")
+    parser.add_argument("reports", type=Path, help="folder with JUnit reports written by pytest")
     parser.add_argument("output", type=Path, help="HTML file to write")
+    parser.add_argument("--result", default="", help="result of all checks, e.g. success")
     args = parser.parse_args()
     requirements, _ = read_requirements(ROOT / "specs")
-    page = build(read_report(args.report), requirements,
-                 read_open_points(ROOT / "docs" / "open-points.md"), describe_source())
+    paths = sorted(args.reports.rglob("*.xml"))
+    page = build(merge([read_report(path) for path in paths]), requirements,
+                 read_open_points(ROOT / "docs" / "open-points.md"),
+                 describe_source([path.stem for path in paths], args.result))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(page, encoding="utf-8")
 

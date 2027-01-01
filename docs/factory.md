@@ -23,6 +23,6 @@ The roles are files in `.claude/agents/`. In a Claude Code session, ask for one 
 2. **Connect Claude.** Install the [Claude GitHub App](https://github.com/apps/claude) for this repository. Run `claude setup-token` locally and store the result as the [Actions secret](https://github.com/seppgraf/vidx/settings/secrets/actions) `CLAUDE_CODE_OAUTH_TOKEN`. For API billing, change the marked line in both Claude workflows instead.
 3. **Switch it on.** Create the [Actions variable](https://github.com/seppgraf/vidx/settings/variables/actions) `CLAUDE_ENABLED` with the value `true`. Any other value switches both workflows off again.
 
-4. **Publish the dashboard.** Under [Settings, Pages](https://github.com/seppgraf/vidx/settings/pages), set the source to `GitHub Actions`. Without this, the job `dashboard` fails on `main`.
+4. **Publish the dashboard.** Under [Settings, Pages](https://github.com/seppgraf/vidx/settings/pages), set the source to `GitHub Actions`. Without this, the job `publish` fails on `main`.
 
 Then write `@claude` with a request in an issue or pull request. By default the action accepts requests only from people with write access.
