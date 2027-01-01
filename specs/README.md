@@ -16,5 +16,6 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 | File | Content | Status |
 | --- | --- | --- |
 | [001-baseline.md](001-baseline.md) | Behaviour of the code at commit `479ea75` | Approved with pull request 7 |
+| [002-safe-stop.md](002-safe-stop.md) | Lamp stands still and goes dark when the controller is lost | Not implemented yet |
 
 New specs start from [template.md](template.md).
