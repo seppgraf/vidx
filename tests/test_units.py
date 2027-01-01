@@ -185,7 +185,12 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
 
     monkeypatch.setattr(state, "read", read_then_lock)
 
+    durations = []
+    cycle_start = time.monotonic()
+
     def between_cycles(_):
+        nonlocal cycle_start
+        durations.append(time.monotonic() - cycle_start)
         cycles = cycles_sent()
         if locked_before == "read" and cycles == 3:
             kill_writer_while_it_holds_the_lock()
@@ -193,6 +198,7 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
             controller_lost.set()
         if cycles == 8:
             raise EndLoop
+        cycle_start = time.monotonic()
 
     def run():
         with pytest.raises(EndLoop):
@@ -203,6 +209,8 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
     finished = threading.Event()
     threading.Thread(target=run, daemon=True).start()
     assert finished.wait(10), "the DMX loop is blocked"
+    # With the real wait of 0.1 s after each cycle, this keeps the reaction within 0.3 s.
+    assert max(durations) < 0.2
     frames = [call.args[1] for call in device.send_multi_value.call_args_list][1:]
     pan = [f[0] * 256 + f[1] for f in frames]
     assert pan[0] < pan[1] < pan[2] and set(pan[3:]) == {pan[2]}
