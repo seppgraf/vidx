@@ -42,20 +42,20 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 
 ## Operation and recovery
 
-These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-30 and LOP-31, then LOP-29 with LOP-33, then the rest.
+These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 and LOP-32, then LOP-30 with LOP-34, then the rest.
 
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |
-| LOP-29 | systemd does not restart VIDX after a failure, because `vidx.service` sets no `Restart=` and the default is `no`. Add `Restart=on-failure` with a `RestartSec=` of a few seconds: with the default of 0.1 s, a missing adapter would soon use up the allowed number of starts. Works only together with LOP-30. | Medium | Open |
-| LOP-30 | The main process does not notice that the DMX process has ended, so the service looks healthy without output. When both child processes have failed, VIDX ends with exit code 0, which systemd takes for success (observed). VIDX has to end with an error as soon as the DMX process ends. This is the common cause of LOP-11 and LOP-28. | High | Open |
-| LOP-31 | A single failed USB transfer ends the DMX output for good, and the lamp is left with the last frame, possibly with the light on (observed). pyusb gives up a transfer after 1 s. Retry and reopen the adapter for a limited time, then end with an error. No SIL test covers an adapter that fails during operation. | High | Open |
-| LOP-32 | A DMX loop that hangs is not detected (observed). `WatchdogSec=` in `vidx.service` could restart VIDX if the DMX loop reports to systemd in every cycle. | Medium | Open |
-| LOP-33 | After an automatic restart the lamp would swing to its start position and follow a stick that is still deflected. Sebastian decides when it may move again, for example only after the stick was centred once. Same question as in LOP-06, and to be settled before LOP-29. | Medium | Open |
-| LOP-34 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX ignores it. If the release of a stick is lost, the lamp keeps moving until the next event of that axis. Read the current axis values again in this case. Found in the code, not observed. | Medium | Open |
-| LOP-35 | Status messages do not reach the systemd journal while VIDX runs, and are lost when it is stopped, because Python buffers them (observed with output to a file). Set `Environment=PYTHONUNBUFFERED=1` in `vidx.service`. | Medium | Open |
-| LOP-36 | The number in `/dev/input/event4` can change after a reconnect or reboot. Linux also creates a motion sensor device for a PS4 controller, which uses the same axis codes as pan and tilt with a far larger range, so opening it would trigger LOP-09. Find the controller by its name and capabilities instead. | High | Open |
-| LOP-37 | The service runs as root. Use an own user with access to only the controller and the adapter. | Low | Open |
-| LOP-38 | It is not known what happens when the Raspberry Pi itself freezes or loses power: whether its hardware watchdog is on, and what the adapter and the lamp do without new data. Test it on the real hardware. | Medium | Open |
+| LOP-30 | systemd does not restart VIDX after a failure, because `vidx.service` sets no `Restart=` and the default is `no`. Add `Restart=on-failure` with a `RestartSec=` of a few seconds: with the default of 0.1 s, a missing adapter would soon use up the allowed number of starts. Works only together with LOP-31. | Medium | Open |
+| LOP-31 | The main process does not notice that the DMX process has ended, so the service looks healthy without output. When both child processes have failed, VIDX ends with exit code 0, which systemd takes for success (observed). VIDX has to end with an error as soon as the DMX process ends. This is the common cause of LOP-11 and LOP-28. | High | Open |
+| LOP-32 | A single failed USB transfer ends the DMX output for good, and the lamp is left with the last frame, possibly with the light on (observed). pyusb gives up a transfer after 1 s. Retry and reopen the adapter for a limited time, then end with an error. No SIL test covers an adapter that fails during operation. | High | Open |
+| LOP-33 | A DMX loop that hangs is not detected (observed). `WatchdogSec=` in `vidx.service` could restart VIDX if the DMX loop reports to systemd in every cycle. | Medium | Open |
+| LOP-34 | After an automatic restart the lamp would swing to its start position and follow a stick that is still deflected. Sebastian decides when it may move again, for example only after the stick was centred once. Same question as in LOP-06, and to be settled before LOP-30. | Medium | Open |
+| LOP-35 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX ignores it. If the release of a stick is lost, the lamp keeps moving until the next event of that axis. Read the current axis values again in this case. Found in the code, not observed. | Medium | Open |
+| LOP-36 | Status messages do not reach the systemd journal while VIDX runs, and are lost when it is stopped, because Python buffers them (observed with output to a file). Set `Environment=PYTHONUNBUFFERED=1` in `vidx.service`. | Medium | Open |
+| LOP-37 | The number in `/dev/input/event4` can change after a reconnect or reboot. Linux also creates a motion sensor device for a PS4 controller, which uses the same axis codes as pan and tilt with a far larger range, so opening it would trigger LOP-09. Find the controller by its name and capabilities instead. | High | Open |
+| LOP-38 | The service runs as root. Use an own user with access to only the controller and the adapter. | Low | Open |
+| LOP-39 | It is not known what happens when the Raspberry Pi itself freezes or loses power: whether its hardware watchdog is on, and what the adapter and the lamp do without new data. Test it on the real hardware. | Medium | Open |
 
 ## Specification
 
