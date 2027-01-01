@@ -28,16 +28,20 @@ During controller loss, this spec takes precedence over the movement, zoom and l
 | --- | --- | --- |
 | REQ-STP-01 | From 0.3 s after controller loss at the latest, VIDX shall keep the pan, tilt and zoom values constant at the position reached by then. | SIL |
 | REQ-STP-02 | From 0.3 s after controller loss at the latest, the light shall be off. | SIL |
-| REQ-STP-03 | After controller loss the light shall stay off, even if `light_toggle` was pressed just before the loss. | SIL |
-| REQ-STP-04 | After controller loss VIDX shall keep sending DMX transmissions as in REQ-DMX-01 and REQ-DMX-07. | SIL |
+| REQ-STP-03 | A press of `light_toggle` that is still pending at controller loss shall not switch the light on later than 0.3 s after the loss. | SIL |
+| REQ-STP-04 | Once the control loop has begun, VIDX shall keep sending DMX transmissions as in REQ-DMX-01 and REQ-DMX-07 after controller loss. | SIL |
+| REQ-STP-08 | When the controller was lost at least 0.3 s before the control loop begins, pan, tilt and zoom shall stay at their start positions (REQ-MOV-10, REQ-ZOM-07) and the light shall stay off. | SIL |
 
 Sebastian accepted the limit of 0.3 s on 2027-01-01. It leaves room for about three cycles. At full deflection the lamp moves about 3 % of its pan range in that time.
+
+Within the 0.3 s, a press made just before the loss may still switch the light on briefly. Until VIDX notices the loss, it cannot tell such a press from any other.
 
 REQ-STP-04 keeps the hold position and the dark light under the control of VIDX. What the lamp does without a DMX signal depends on the lamp.
 
 ## Failure cases
 
-- **Controller lost before the control loop starts:** only the startup frame has been sent, so the lamp stands still and the light is off. This stays as it is (DEV-03, DEV-12).
+- **Controller lost before pan and tilt have both reported a value:** the control loop does not begin (REQ-SYS-04). Only the startup frame is sent, so the lamp stands still and the light is off. This stays as it is (DEV-03, DEV-12).
+- **Controller lost after both have reported, but before the control loop begins:** this can happen while the DMX adapter is being opened. The loop then begins with the last stick values, so REQ-STP-08 applies.
 - **DMX adapter lost:** VIDX can no longer reach the lamp, so this spec cannot help (DEV-02).
 - **Main process terminated:** not covered (DEV-06).
 
@@ -48,7 +52,7 @@ REQ-STP-04 keeps the hold position and the dark light under the control of VIDX.
 
 ## Verification
 
-SIL tests cover all seven requirements. Those that VIDX does not meet yet are marked as expected failures until the change is implemented. Before release, Sebastian does a lamp test: move the lamp with the light on, disconnect the controller, and check that it stops and goes dark.
+SIL tests cover all eight requirements. Those that VIDX does not meet yet are marked as expected failures until the change is implemented. Before release, Sebastian does a lamp test: move the lamp with the light on, disconnect the controller, and check that it stops and goes dark.
 
 ## Open questions
 

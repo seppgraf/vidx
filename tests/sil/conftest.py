@@ -17,9 +17,8 @@ STUBS = Path(__file__).parent / "stubs"
 class Vidx:
     """One running program and what its simulated hardware has recorded."""
 
-    def __init__(self, log_path, args, events, controller_lost, adapter):
+    def __init__(self, log_path, args, **scenario):
         self.log_path = log_path
-        scenario = {"events": events, "controller_lost": controller_lost, "adapter": adapter}
         self.process = subprocess.Popen(
             [sys.executable, "main.py", *args],
             cwd=ROOT,
@@ -89,8 +88,9 @@ class Frame:
 def start_vidx(tmp_path):
     running = []
 
-    def start(*args, events=(), controller_lost=False, adapter=True):
-        vidx = Vidx(tmp_path / f"{len(running)}.log", args, list(events), controller_lost, adapter)
+    def start(*args, events=(), controller_lost=False, adapter=True, adapter_delay=0.0):
+        vidx = Vidx(tmp_path / f"{len(running)}.log", args, events=list(events),
+                    controller_lost=controller_lost, adapter=adapter, adapter_delay=adapter_delay)
         running.append(vidx)
         return vidx
 
