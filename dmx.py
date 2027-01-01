@@ -36,7 +36,7 @@ class UKingZQ02356:
         return bytes((
             *state.pan.to_bytes(2, "big"),
             *state.tilt.to_bytes(2, "big"),
-            127,         # Pan/tilt speed
+            126,         # Pan/tilt speed
             state.zoom,
             0,           # Effect disabled
             level,       # Dimmer
