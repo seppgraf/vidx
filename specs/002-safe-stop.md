@@ -20,7 +20,7 @@ During controller loss, this spec takes precedence over the movement, zoom and l
 | --- | --- | --- |
 | REQ-STP-05 | When reading the controller device fails because Linux reports the device as gone, VIDX shall treat this as controller loss. | SIL |
 | REQ-STP-06 | When the input process ends for any other reason, including being killed, VIDX shall treat this as controller loss. | SIL |
-| REQ-STP-07 | While the controller is connected but sends no events, VIDX shall not treat this as controller loss. A stick held still keeps moving the lamp. | SIL |
+| REQ-STP-07 | While the controller is connected but sends no events, however long, VIDX shall not treat this as controller loss. A stick held still keeps moving the lamp. | SIL |
 
 ## What VIDX does then
 
@@ -36,12 +36,15 @@ Sebastian accepted the limit of 0.3 s on 2027-01-01. It leaves room for about th
 
 Within the 0.3 s, a press made just before the loss may still switch the light on briefly. Until VIDX notices the loss, it cannot tell such a press from any other.
 
+All requirements apply from the first frame of the control loop. The small jump from the startup frame to the start position (DEV-05) remains.
+
 REQ-STP-04 keeps the hold position and the dark light under the control of VIDX. What the lamp does without a DMX signal depends on the lamp.
 
 ## Failure cases
 
 - **Controller lost before pan and tilt have both reported a value:** the control loop does not begin (REQ-SYS-04). Only the startup frame is sent, so the lamp stands still and the light is off. This stays as it is (DEV-03, DEV-12).
 - **Controller lost after both have reported, but before the control loop begins:** this can happen while the DMX adapter is being opened. The loop then begins with the last stick values, so REQ-STP-08 applies.
+- **Input process killed while it writes a control value:** all requirements apply here too. The DMX loop must not wait forever for the shared state. The SIL tests cannot hit this moment, so the implementation needs its own unit test.
 - **DMX adapter lost:** VIDX can no longer reach the lamp, so this spec cannot help (DEV-02).
 - **Main process terminated:** not covered (DEV-06).
 

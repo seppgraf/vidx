@@ -25,11 +25,15 @@ def lose_controller(start_vidx, *events, how="device gone"):
 
 
 def frames_around(vidx, lost):
-    """Return the last frame before the loss and all frames from 0.3 s after it."""
+    """Return the last frame before the loss and what the lamp receives from 0.3 s after it.
+
+    The lamp keeps the last frame until the next one, so the frame in force at the limit counts too.
+    """
     vidx.wait_for(lambda: len([f for f in vidx.frames() if f.time > lost + 0.3]) >= 10,
                   "10 frames after the time limit")
     frames = vidx.frames()
-    return [f for f in frames if f.time <= lost][-1], [f for f in frames if f.time > lost + 0.3]
+    in_force = [f for f in frames if f.time <= lost + 0.3][-1]
+    return [f for f in frames if f.time <= lost][-1], [in_force, *(f for f in frames if f.time > lost + 0.3)]
 
 
 MOVING = (pan(157), tilt(97), zoom(157))
@@ -72,6 +76,7 @@ def test_output_continues_after_the_controller_disconnects(start_vidx):
     gaps = [b.time - a.time for a, b in zip(after, after[1:], strict=False)]
     assert min(gaps) >= 0.099
     assert median(gaps) < 0.15
+    assert max(gaps) < 0.5
 
 
 @pytest.mark.req("REQ-STP-06")
