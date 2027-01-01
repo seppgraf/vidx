@@ -2,6 +2,7 @@
 between the input process and the DMX process."""
 import ctypes
 import multiprocessing as mp
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
 
 AXIS = "axis"      # continuous value, overwritten by the writer
@@ -65,8 +66,20 @@ class SharedState:
     def __init__(self, array=None):
         self.array = array if array is not None else mp.Array(ctypes.c_int, ARRAY_SIZE)
 
-    def read(self):
-        with self.array.get_lock():
+    @contextmanager
+    def _locked(self, timeout):
+        """Hold the lock. A process killed while holding it never releases it."""
+        lock = self.array.get_lock()
+        if not lock.acquire(timeout=timeout):
+            raise TimeoutError(f"shared state is still locked after {timeout} s")
+        try:
+            yield
+        finally:
+            lock.release()
+
+    def read(self, timeout=None):
+        """Return a consistent snapshot. Raises TimeoutError after `timeout` seconds; None waits forever."""
+        with self._locked(timeout):
             return deserialize(self.array[:])
 
     def write(self, state):
@@ -81,12 +94,12 @@ class SharedState:
         with self.array.get_lock():
             self.array[idx] = _clamp(name, value)
 
-    def consume(self, name):
-        """Atomically read and clear a latch field; returns True if it was set."""
+    def consume(self, name, timeout=None):
+        """Atomically read and clear a latch field; returns True if it was set. Timeout as in read()."""
         idx, kind, *_ = SCHEMA[name]
         if kind != LATCH:
             raise ValueError(f"{name} is not a latch field")
-        with self.array.get_lock():
+        with self._locked(timeout):
             was_set = self.array[idx] > 0
             self.array[idx] = 0
         return was_set
