@@ -1,6 +1,9 @@
 """Unit tests for specs/001-baseline.md."""
 
+import sys
 import threading
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -110,3 +113,30 @@ def test_command_line_selects_fixture_and_address(monkeypatch, args, address):
     monkeypatch.setattr("sys.argv", ["main.py", *args])
     main.main()
     assert started[1][1] == Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE], address)
+
+
+@pytest.mark.req("REQ-LGT-02")
+def test_several_presses_in_one_cycle_switch_the_light_once(monkeypatch):
+    class EndLoop(Exception):
+        pass
+
+    state = SharedState()
+    state.set("pan", 127)
+    state.set("tilt", 127)
+    device = Mock()
+    monkeypatch.setitem(sys.modules, "pyudmx",
+                        SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
+
+    def between_cycles(_):
+        cycles = device.send_multi_value.call_count - 1  # without the startup frame
+        if cycles == 3:
+            raise EndLoop
+        if cycles == 1:
+            for value in (1, 0, 1, 0):
+                state.set("light_toggle", value)
+
+    monkeypatch.setattr(main, "sleep", between_cycles)
+    with pytest.raises(EndLoop):
+        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]))
+    dimmer = [call.args[1][7] for call in device.send_multi_value.call_args_list]
+    assert dimmer == [0, 0, 255, 255]

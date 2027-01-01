@@ -1,6 +1,6 @@
 # 001: Baseline behaviour
 
-Status: Draft
+Status: approved when pull request 7 is merged
 
 This spec describes what the code at commit `479ea75` does. It was derived from the code, not from intentions. The baseline tests will hold this behaviour in place before anything is changed.
 
@@ -26,7 +26,7 @@ This spec describes what the code at commit `479ea75` does. It was derived from 
 
 | Id | Requirement | Source | Level |
 | --- | --- | --- | --- |
-| REQ-STA-01 | Axis values shall be limited to 0 to 255 and button values to 0 to 1. | `shared_state.py` `_clamp` | Unit |
+| REQ-STA-01 | Axis values shall be limited to 0 to 255, and button and toggle values to 0 to 1. | `shared_state.py` `_clamp` | Unit |
 | REQ-STA-02 | A reader shall get a consistent snapshot of all controls. | `SharedState.read` | Unit |
 | REQ-STA-03 | A press of `light_toggle` or `effect_toggle` shall stay pending until it is consumed, even after the button is released. | `SharedState.set` | Unit |
 | REQ-STA-04 | Consuming a pending press shall report it once and clear it in the same step. | `SharedState.consume` | Unit |
@@ -43,7 +43,7 @@ This spec describes what the code at commit `479ea75` does. It was derived from 
 | REQ-MOV-05 | While the pan axis value is below `DEAD_ZONE_MIN`, VIDX shall decrease the pan position. | `main.py` `dmx_process` | SIL |
 | REQ-MOV-06 | While the tilt axis value is above `DEAD_ZONE_MAX`, VIDX shall decrease the tilt position. | `main.py` `dmx_process` | SIL |
 | REQ-MOV-07 | While the tilt axis value is below `DEAD_ZONE_MIN`, VIDX shall increase the tilt position. | `main.py` `dmx_process` | SIL |
-| REQ-MOV-08 | Outside the dead zone, the pan and tilt positions shall change by `deflection² × 0.05 + 0.1` per cycle. | `main.py` `move_axis` | Unit |
+| REQ-MOV-08 | Outside the dead zone, the pan and tilt positions shall change by `deflection² × 0.05 + 0.1` per cycle. Fractions add up over the cycles, and only the whole number is sent. | `main.py` `move_axis` | Unit |
 | REQ-MOV-09 | Pan and tilt positions shall stay within 0 to 65535. | `main.py` `move_axis` | Unit |
 | REQ-MOV-10 | Pan and tilt shall start from position 32512 (0x7F00) when the control loop begins. | `dmx.py` `MovingHeadState` | SIL |
 
@@ -64,7 +64,7 @@ This spec describes what the code at commit `479ea75` does. It was derived from 
 | Id | Requirement | Source | Level |
 | --- | --- | --- | --- |
 | REQ-LGT-01 | The light shall be off at start. | `dmx.py` `MovingHeadState` | SIL |
-| REQ-LGT-02 | Each press of `light_toggle` shall switch the light between on and off in the next cycle. | `main.py` `dmx_process` | SIL |
+| REQ-LGT-02 | If `light_toggle` was pressed at least once since the previous cycle, VIDX shall switch the light between on and off once. Presses before the first cycle count as one press. | `main.py` `dmx_process` | SIL |
 
 ## DMX output
 
@@ -93,16 +93,18 @@ These behaviours exist today and are probably not wanted. "Observed" means seen 
 
 | Id | What happens today | Evidence |
 | --- | --- | --- |
-| DEV-01 | When the controller disconnects, the last axis values stay active. The lamp keeps moving to its limit, and the light stays as it was. | Observed |
-| DEV-02 | When the DMX adapter is missing, the DMX process ends with an error, but VIDX keeps running without output. | Observed |
+| DEV-01 | When the controller disconnects, the last axis values stay active. The lamp keeps moving to its limit, and the light stays as it was. VIDX does not reconnect, so controller input stays dead until VIDX is restarted. | Observed |
+| DEV-02 | When the DMX adapter is missing at start or lost during operation, the DMX process ends with an error, but VIDX keeps running without output and does not recover. | Observed |
 | DEV-03 | When the controller is missing at start, VIDX sends the startup frame and then waits forever. | Observed |
 | DEV-04 | If pan or tilt is held exactly at 0 at start, the control loop does not begin. | Observed |
 | DEV-05 | The startup frame uses position 32639 and the control loop starts at 32512, so the lamp makes a small jump. | Observed |
-| DEV-06 | There is no orderly shutdown. The adapter is not closed, and the last DMX state is not reset. | Code |
+| DEV-06 | There is no orderly shutdown. The adapter is not closed, and the last DMX state is not reset. If only the main process is terminated, the input and DMX processes keep running and keep controlling the lamp. | Observed |
 | DEV-07 | Movement is per cycle, not per second. Slower USB transfers make the lamp slower. | Code |
 | DEV-08 | Zoom does not react from 113 to 141, a wider dead zone than for pan and tilt, because small steps are truncated to 0. | Calculated |
 | DEV-09 | Full deflection moves 696.3 steps per cycle in one direction and 684.55 in the other, because the dead zone is not centred in the 0 to 255 range. | Calculated |
 | DEV-10 | `action_1` to `action_4`, `aux_axis` and `effect_toggle` are recorded but have no effect. | Code |
+| DEV-11 | VIDX checks neither the device nor its value range. Axis values outside 0 to 255 are cut to the limits and move the lamp at full speed. | Observed |
+| DEV-12 | The control loop starts only after pan and tilt have both reported a value other than 0 (REQ-SYS-04). Until then the light button has no visible effect. | Observed |
 
 ## Decisions
 

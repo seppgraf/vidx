@@ -6,6 +6,7 @@ removed together with the fix. raises=AssertionError keeps errors in the simulat
 
 import signal
 import subprocess
+import time
 
 import pytest
 from test_baseline import CENTRE, CENTRED, light_button, pan, tilt
@@ -66,3 +67,15 @@ def test_adapter_is_closed_on_termination(start_vidx):
     vidx.process.send_signal(signal.SIGTERM)
     vidx.process.wait(timeout=5)
     assert vidx.records("adapter_close")
+
+
+@deviation(6)
+def test_output_stops_when_the_main_process_is_terminated(start_vidx):
+    vidx = start_vidx(events=CENTRED)
+    vidx.wait_for_frames(3)
+    vidx.process.send_signal(signal.SIGTERM)
+    vidx.process.wait(timeout=5)
+    time.sleep(0.5)
+    count = len(vidx.frames())
+    time.sleep(0.5)
+    assert len(vidx.frames()) == count

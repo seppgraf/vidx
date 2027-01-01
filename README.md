@@ -60,9 +60,9 @@ Find your input device:
 ls /dev/input/event*
 ```
 
-If your joystick is not on `/dev/input/event4`, edit `main.py` and update the `device_path` variable:
+If your joystick is not on `/dev/input/event4`, edit `inputs/evdev_source.py` and change the default of `device_path`:
 ```python
-device_path = '/dev/input/eventX'  # Replace X with your device number
+def __init__(self, device_path="/dev/input/eventX"):  # Replace X with your device number
 ```
 
 Set appropriate permissions:
@@ -93,7 +93,7 @@ Only one fixture is controlled at a time. `uking-zq02356` is the only built-in p
 
 ## Integration with QLC+
 
-vidx sends DMX signals directly to the hardware controller. It can run alongside QLC+ for additional control or monitoring capabilities. Configure QLC+ to work with your DMX setup as needed.
+Do not let vidx and QLC+ use the same DMX adapter. vidx writes all 512 channels about ten times a second and sets every channel outside its own fixture to 0, which switches off other fixtures on that adapter.
 
 ## Documentation
 

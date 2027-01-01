@@ -119,6 +119,13 @@ def test_each_press_toggles_the_light_once(start_vidx):
     assert switched == [(0, 0), (255, 255), (0, 0), (255, 255)]
 
 
+@pytest.mark.req("REQ-LGT-02")
+def test_presses_before_the_first_cycle_count_as_one(start_vidx):
+    presses = [light_button(1), light_button(0), light_button(1), light_button(0)]
+    frames = start_vidx(events=[*presses, *CENTRED]).wait_for_frames(4)
+    assert [f.light for f in frames] == [(0, 0)] + [(255, 255)] * 3
+
+
 @pytest.mark.req("REQ-DMX-01", "REQ-DMX-02")
 def test_start_address_shifts_the_fixture_in_a_full_universe(start_vidx):
     vidx = start_vidx("--dmx-address", "20", events=[*CENTRED, light_button(1)])
