@@ -27,7 +27,7 @@ This table is an overview. The requirements below it are binding.
 
 | Mode | Left stick | South | North, held 0.5 s | West, held 0.5 s | East | South and right shoulder, both held 1 s |
 | --- | --- | --- | --- | --- | --- | --- |
-| Manual | Moves the lamp | | Select start | Select end | | Enter Programming |
+| Manual | Moves the lamp | | Select start, if centred | Select end, if centred | | Enter Programming |
 | Selected | | Exit | Select start | Select end | Confirm, if centred | |
 | Approach | Deflection cancels | Exit | Select start | Select end | Cancel | |
 | Playback | Speed along the route | Exit | Select start | Select end | | |
@@ -44,6 +44,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-04 | VIDX shall ignore presses of these five buttons made before the control loop begins, also when the button is still held afterwards. | SIL |
 | REQ-WPT-05 | After every start, VIDX shall be in Manual. A saved route shall not cause any movement by itself. | SIL |
 | REQ-WPT-06 | In Manual and in waypoint mode, North held for 0.5 s shall select the start of the saved route, and West held for 0.5 s the end. VIDX enters Selected, and the lamp shall hold. A shorter press shall have no effect. | SIL |
+| REQ-WPT-16 | From Manual, REQ-WPT-06 shall apply only if the stick is centred at the moment the 0.5 s are reached. Otherwise VIDX shall reject the selection and stay in Manual, and the button has to be pressed again. Within waypoint mode, a selection does not need a centred stick. | SIL |
 | REQ-WPT-07 | In waypoint mode, South shall enter Manual, and the lamp shall hold. In Manual, South alone shall have no effect. | SIL |
 | REQ-WPT-08 | In Manual, South and right shoulder both held at the same time for 1 s shall enter Programming with an empty draft, and the lamp shall hold. Nothing else shall enter Programming. The time counts from the later of the two presses, and not before VIDX is in Manual. | SIL |
 | REQ-WPT-09 | A press of North, West or right shoulder shall cause at most one action, however long the button is held and whatever mode VIDX enters meanwhile. | Unit |
@@ -134,7 +135,7 @@ The manual is written together with the implementation. This example shows the s
 | 3 | Move the lamp to the second position, press East | 2 waypoints |
 | 4 | Move the lamp to the third position, press East | 3 waypoints |
 | 5 | Press West | Route saved, Manual |
-| 6 | Hold North for 0.5 s | Start selected, the lamp stands still |
+| 6 | Leave the stick in the centre, hold North for 0.5 s | Start selected, the lamp stands still |
 | 7 | Leave the stick in the centre, press East | The lamp moves slowly to the start |
 | 8 | Wait 1 s after it has arrived, then push the stick up | The lamp moves along the route towards the end |
 | 9 | Press South | Manual. The stick moves the lamp again once it has been centred |
@@ -198,7 +199,7 @@ Sebastian confirms these by merging, or changes them in the pull request. The fi
 
 From Sebastian's review on 2027-01-02:
 
-- North and West, held for more than 0.5 s, enter waypoint mode and select the start or the end.
+- North and West, held for more than 0.5 s, enter waypoint mode and select the start or the end. This works only while pan and tilt are in the dead zone.
 - South only ends waypoint mode.
 - Programming is entered only with right shoulder held for 1 s while South is pressed.
 - There is a step-by-step manual with button sequences and examples.
