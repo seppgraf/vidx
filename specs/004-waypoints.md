@@ -50,7 +50,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-09 | A press of North, West or right shoulder shall cause at most one action, however long the button is held and whatever mode VIDX enters meanwhile. | Unit |
 | REQ-WPT-10 | After every start, and after a change to Manual or Programming, the left stick shall have no effect until it has been centred once. Manual movement then continues from the held position. | SIL |
 | REQ-WPT-11 | In Programming, the left stick shall move the lamp as specified by REQ-MOV-01 to REQ-MOV-09. | SIL |
-| REQ-WPT-12 | Zoom and light shall follow REQ-ZOM-01 to REQ-ZOM-06 and REQ-LGT-02 in every mode. REQ-RST-02 and REQ-OUT-02 in 003 apply to zoom after a start and after an interruption. | SIL |
+| REQ-WPT-12 | From the beginning of the control loop, zoom and light shall follow REQ-ZOM-01 to REQ-ZOM-06 and REQ-LGT-02 at any time and in every mode, without a stick having to be centred first. Only the safe stop in 002 is an exception. | SIL |
 | REQ-WPT-13 | A button without a function in the current mode shall have no effect. | Unit |
 | REQ-WPT-14 | After the startup frame, VIDX shall begin the control loop as soon as the values of pan and tilt are both known, also when a value is 0. With REQ-RST-04 in 003, they are known at start without an event. This replaces REQ-SYS-04. | SIL |
 | REQ-WPT-15 | In Ready and Selected, the lamp shall hold, whatever the left stick does. | SIL |
@@ -203,6 +203,7 @@ From Sebastian's review on 2027-01-02:
 - North and West, held for more than 0.5 s, enter waypoint mode and select the start or the end. This works only while pan and tilt are in the dead zone.
 - South only ends waypoint mode.
 - Programming is entered only with right shoulder held for 1 s while South is pressed.
+- Zoom works at any time after the start.
 - There is a step-by-step manual with button sequences and examples.
 
 These replace the button mapping in issue 15.
