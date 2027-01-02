@@ -178,13 +178,14 @@ def test_stick_has_to_be_centred_again_after_a_long_outage(start_vidx):
 @not_implemented
 @pytest.mark.req("REQ-OUT-02")
 @pytest.mark.parametrize("events, moves", [
-    # centred and deflected again during the outage, from about 1 s to 4 s after the start
+    # centred and deflected again during the outage, from about 1 s to 3.1 s after the start
+    # (just over the limit of 2 s)
     ((pan(CENTRE, after=2.0), pan(157, after=0.3)), False),
     # at rest when the output returns, deflected only afterwards
     ((pan(CENTRE, after=2.0), pan(157, after=3.0)), True),
 ], ids=["during the outage", "at rest afterwards"])
 def test_only_the_stick_position_after_a_long_outage_counts(start_vidx, events, moves):
-    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 3.0),
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 2.1),
                       events=[*CENTRED, pan(157), *events])
     _, after = around_outage(vidx, 5.5)
     assert len(after) >= 10
@@ -198,7 +199,7 @@ def test_stick_has_to_be_centred_again_after_the_dmx_process_stood_still(start_v
     vidx.wait_for_frames(5)
     os.kill(dmx_pid(vidx), signal.SIGSTOP)
     count = len(vidx.frames())
-    time.sleep(3)
+    time.sleep(2.1)
     os.kill(dmx_pid(vidx), signal.SIGCONT)
     after = vidx.wait_for_frames(count + 10)[count:]
     # The cycle that was under way when the process was stopped may still finish its step.
