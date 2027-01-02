@@ -53,13 +53,13 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 | --- | --- | --- |
 | REQ-SRV-01 | `vidx.service` shall tell systemd to start VIDX again 5 s after it ended with an error, without limiting the number of attempts. | Unit |
 | REQ-SRV-02 | `vidx.service` shall tell systemd not to start VIDX again after exit code 2 (REQ-SYS-02), because invalid arguments stay invalid. | Unit |
-| REQ-SRV-03 | VIDX shall print the messages below as soon as the event occurs, also when the output goes to the systemd journal. | SIL |
+| REQ-SRV-03 | VIDX shall print the messages below within 0.3 s of the event, also when the output goes to the systemd journal. | SIL |
 
 | Event | The line contains |
 | --- | --- |
-| An interruption begins with a failed transmission | `DMX output interrupted` |
+| A transmission fails, and an interruption begins with it | `DMX output interrupted` |
 | Such an interruption ends | `DMX output restored` |
-| The stick is not centred after a start or an interruption, so a hold begins | `Waiting for the stick to be centred` |
+| The control loop begins or an interruption ends, and the stick has to be centred before pan and tilt may move | `Waiting for the stick to be centred` |
 | The stick was centred, and the hold of pan and tilt ends | `Movement enabled` |
 | VIDX ends because of REQ-OUT-03 or REQ-OUT-04 | `Ending:` and the reason |
 

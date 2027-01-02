@@ -35,6 +35,12 @@ def dmx_pid(vidx):
     return vidx.records("adapter_opening")[0]["pid"]
 
 
+def read_lines(vidx, printed):
+    """Add the complete lines that were printed since the last call, with the time now."""
+    for number, line in enumerate(vidx.output().split("\n")[:-1]):
+        printed.setdefault(number, (time.monotonic(), line))
+
+
 def around_outage(vidx, seconds_after):
     """Return the frames before the outage and those after it, once the time after it has passed."""
     vidx.wait_for(lambda: vidx.records("outage"), "outage")
@@ -49,6 +55,9 @@ def around_outage(vidx, seconds_after):
 @pytest.mark.parametrize("held, centred", [
     ((pan(157), tilt(CENTRE)), pan(CENTRE, after=1.0)),
     ((pan(CENTRE), tilt(157)), tilt(CENTRE, after=1.0)),
+    # Just outside and just inside the dead zone of 117 to 137
+    ((pan(116), tilt(137)), pan(117, after=1.0)),
+    ((pan(117), tilt(138)), tilt(137, after=1.0)),
 ])
 def test_deflected_stick_moves_nothing_until_it_was_centred(start_vidx, held, centred):
     # The stick is centred only for a moment, much shorter than a cycle.
@@ -81,9 +90,12 @@ def test_values_between_two_events_of_one_report_do_not_count(start_vidx):
 
 @not_implemented
 @pytest.mark.req("REQ-RST-02")
-def test_deflected_zoom_axis_changes_nothing_until_it_was_centred(start_vidx):
-    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: 157},
-                      events=[zoom(157), pan(CENTRE), tilt(CENTRE), zoom(CENTRE, after=1.0), zoom(157)])
+@pytest.mark.parametrize("held, centred", [(157, CENTRE), (116, 117), (138, 137)])
+def test_deflected_zoom_axis_changes_nothing_until_it_was_centred(start_vidx, held, centred):
+    # Zoom starts at 0, so only the change to 157 shows whether 116 has ended the hold.
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: held},
+                      events=[zoom(held), pan(CENTRE), tilt(CENTRE), zoom(157, after=0.3),
+                              zoom(centred, after=0.7), zoom(157)])
     frames = vidx.wait_for_frames(20)
     assert {f.zoom for f in frames[1:8]} == {0}
     assert frames[-1].zoom > 0
@@ -298,12 +310,25 @@ def test_messages_about_an_outage_appear_at_once(start_vidx):
     vidx = start_vidx(initial={0: 157, 1: CENTRE, 4: CENTRE}, outage=(15, 3.0),
                       events=[pan(157), tilt(CENTRE), zoom(CENTRE), pan(CENTRE, after=0.7),
                               pan(157), pan(CENTRE, after=5.6)])
-    around_outage(vidx, 5.5)
-    assert vidx.exit_code(timeout=0) is None  # so nothing was printed only because the program ended
+    printed = {}  # line number -> (time at which it was there, text)
+    deadline = time.monotonic() + 9
+    while len(vidx.records("controller_event")) < 6 and time.monotonic() < deadline:
+        time.sleep(0.02)
+        read_lines(vidx, printed)
+    for _ in range(25):
+        time.sleep(0.02)
+        read_lines(vidx, printed)
     expected = ["Waiting for the stick to be centred", "Movement enabled", "DMX output interrupted",
                 "DMX output restored", "Waiting for the stick to be centred", "Movement enabled"]
-    printed = vidx.output().splitlines()
-    assert [text for line in printed for text in dict.fromkeys(expected) if text in line] == expected
+    found = [(text, when) for when, line in printed.values()
+             for text in dict.fromkeys(expected) if text in line]
+    assert [text for text, _ in found] == expected
+    outage = vidx.records("outage")[0]["time"]
+    resumed = next(f.time for f in vidx.frames() if f.time > outage)
+    centred = [e["time"] for e in vidx.records("controller_event") if (e["code"], e["value"]) == (0, CENTRE)]
+    events = [vidx.frames()[1].time, centred[0], outage, resumed, resumed, centred[1]]
+    delays = [when - event for (_, when), event in zip(found, events, strict=True)]
+    assert max(delays) < 0.3, delays
 
 
 @not_implemented
