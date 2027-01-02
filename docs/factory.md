@@ -26,6 +26,8 @@ The roles are files in `.claude/agents/`. In a Claude Code session, ask for one 
 
 A review without blocking findings needs no further push.
 
+A pull request that changes `claude-review.yml` gets no automatic review, because the Claude action runs only the version on `main`. Its `review` check fails to show that. Use the reviewer agent in a Claude Code session instead. The check is not required for the merge.
+
 ## One-time setup by the repository owner
 
 1. **Protect `main`.** Under [Settings, Rules](https://github.com/seppgraf/vidx/settings/rules), create a branch ruleset for the default branch: require a pull request, and require the status check `ci-ok`.
