@@ -15,6 +15,8 @@ Known but unresolved points are in the [list of open points](open-points.md), ea
 
 Every push to `main` updates the [dashboard](https://seppgraf.github.io/vidx/) with test results, requirement coverage and open points. In a pull request, the same page is attached to the CI run as the artifact `github-pages`.
 
+How tests are designed, for all roles, is described in [testing.md](testing.md).
+
 The roles are files in `.claude/agents/`. In a Claude Code session, ask for one by name, for example "use the reviewer agent on this branch". The review uses a different model from the implementation and starts without its conversation.
 
 ## One-time setup by the repository owner

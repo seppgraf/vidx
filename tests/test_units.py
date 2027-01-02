@@ -20,6 +20,29 @@ KEYS = {304: "action_1", 305: "action_2", 307: "action_3", 308: "action_4",
         310: "light_toggle", 311: "effect_toggle"}
 
 
+def run_dmx_loop(monkeypatch, state, waits, on_wait=lambda number: None):
+    """Run the DMX loop for a number of waits without real time. Return the frames after the startup frame."""
+    class EndLoop(Exception):
+        pass
+
+    device = Mock()
+    monkeypatch.setitem(sys.modules, "pyudmx",
+                        SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
+    passed = 0
+
+    def wait(_):
+        nonlocal passed
+        passed += 1
+        if passed == waits:
+            raise EndLoop
+        on_wait(passed)
+
+    monkeypatch.setattr(main, "sleep", wait)
+    with pytest.raises(EndLoop):
+        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), mp.Event())
+    return [call.args[1] for call in device.send_multi_value.call_args_list][1:]
+
+
 @pytest.mark.req("REQ-INP-01", "REQ-INP-02", "REQ-INP-03")
 def test_every_event_code_maps_as_specified_or_is_ignored():
     codes = range(0x300)
@@ -33,6 +56,23 @@ def test_every_event_code_maps_as_specified_or_is_ignored():
 def test_unknown_source_error_lists_the_available_ones():
     with pytest.raises(ValueError, match=r"nope.*evdev.*fake"):
         create_source("nope")
+
+
+AXIS_CASES = [(-1, 0), (0, 0), (1, 1), (254, 254), (255, 255), (256, 255)]
+BUTTON_CASES = [(-1, 0), (0, 0), (1, 1), (2, 1)]
+
+
+@pytest.mark.req("REQ-STA-01")
+@pytest.mark.parametrize("name, value, stored", [
+    *((name, *case) for name in AXES.values() for case in AXIS_CASES),
+    *((name, *case) for name in KEYS.values() for case in BUTTON_CASES),
+])
+def test_values_are_limited_and_reach_only_their_own_control(name, value, stored):
+    state = SharedState()
+    if name not in ("light_toggle", "effect_toggle"):  # a pending press would stay pending
+        state.set(name, 1 - stored if stored < 2 else 100)  # so that a stored 0 is visible
+    state.set(name, value)
+    assert state.read() == ControllerState(**{name: stored})
 
 
 @pytest.mark.req("REQ-STA-02")
@@ -79,6 +119,62 @@ def test_position_stops_at_both_limits():
     assert main.move_axis(65535, 118) == 65535
     assert main.move_axis(1.0, -117) == 0
     assert main.move_axis(0, -117) == 0
+
+
+@pytest.mark.req("REQ-MOV-08")
+@pytest.mark.parametrize("axis, value, direction", [
+    pytest.param("pan", 138, 1, id="pan, first value above the dead zone"),
+    pytest.param("pan", 116, -1, id="pan, first value below the dead zone"),
+    pytest.param("tilt", 138, -1, id="tilt, first value above the dead zone"),
+    pytest.param("tilt", 116, 1, id="tilt, first value below the dead zone"),
+])
+def test_slowest_movement_adds_up_over_the_cycles(monkeypatch, axis, value, direction):
+    state = SharedState()
+    state.write(ControllerState(**({"pan": 127, "tilt": 127, "zoom": 127} | {axis: value})))
+    frames = run_dmx_loop(monkeypatch, state, waits=10)
+    first = 0 if axis == "pan" else 2
+    # A deflection of 1 moves 1² × 0.05 + 0.1 = 0.15 per cycle.
+    assert [f[first] * 256 + f[first + 1] for f in frames] == [
+        int(0x7F00 + direction * 0.15 * cycle) for cycle in range(1, 11)]
+
+
+@pytest.mark.req("REQ-ZOM-02", "REQ-ZOM-03", "REQ-ZOM-04", "REQ-ZOM-05")
+@pytest.mark.parametrize("value, step", [
+    pytest.param(0, -23, id="lower end of the axis"),
+    pytest.param(112, -1, id="last value that decreases"),
+    pytest.param(113, 0, id="below the dead zone, step too small"),
+    pytest.param(116, 0, id="first value below the dead zone"),
+    pytest.param(117, 0, id="lower limit of the dead zone"),
+    pytest.param(127, 0, id="centre"),
+    pytest.param(137, 0, id="upper limit of the dead zone"),
+    pytest.param(138, 0, id="first value above the dead zone"),
+    pytest.param(141, 0, id="above the dead zone, step too small"),
+    pytest.param(142, 1, id="first value that increases"),
+    pytest.param(255, 23, id="upper end of the axis"),
+])
+def test_zoom_step_in_each_class(monkeypatch, value, step):
+    state = SharedState()
+    state.write(ControllerState(pan=127, tilt=127, zoom=255))
+
+    def after_four_cycles(number):
+        if number == 4:  # zoom is now at 4 × 23, away from both of its limits
+            state.set("zoom", value)
+
+    frames = run_dmx_loop(monkeypatch, state, waits=6, on_wait=after_four_cycles)
+    assert [f[5] for f in frames] == [23, 46, 69, 92, 92 + step, 92 + 2 * step]
+
+
+@pytest.mark.req("REQ-SYS-04")
+@pytest.mark.parametrize("pan, tilt, begins", [
+    pytest.param(0, 0, False, id="both 0"),
+    pytest.param(1, 0, False, id="only pan"),
+    pytest.param(0, 1, False, id="only tilt"),
+    pytest.param(1, 1, True, id="both at the first value that counts"),
+])
+def test_control_begins_only_with_pan_and_tilt(monkeypatch, pan, tilt, begins):
+    state = SharedState()
+    state.write(ControllerState(pan=pan, tilt=tilt))
+    assert len(run_dmx_loop(monkeypatch, state, waits=3)) == (3 if begins else 0)
 
 
 @pytest.mark.req("REQ-DMX-06")

@@ -11,7 +11,7 @@ Look for, in this order:
 
 1. Danger: the lamp could move or stay on when it should not.
 2. Behaviour that contradicts a requirement, or that no requirement covers.
-3. Tests that would still pass if the code were wrong, and tests that were weakened.
+3. Tests that would still pass if the code were wrong, tests that were weakened, and classes or limits from `docs/testing.md` without a test.
 4. Broken architecture rules from `CLAUDE.md`.
 
 Verify each finding against the code. For each, give file and line, what goes wrong with which input, and severity: blocking, should fix, or note. Leave out style. If you find nothing, say what you checked.
