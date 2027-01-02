@@ -108,11 +108,14 @@ def start_vidx(tmp_path):
     running = []
 
     def start(*args, events=(), controller_lost=False, adapter=True, adapter_delay=0.0,
-              initial=None, outage=None, hang_at=None):
-        """initial: axis code -> value at start. outage: (first failing transmission, seconds)."""
+              initial=None, outage=None, hang_at=None, timeout_at=None):
+        """initial: axis code -> value at start. outage: (first failing transmission, seconds).
+
+        hang_at, timeout_at: number of the transmission that never returns or times out once.
+        """
         vidx = Vidx(tmp_path / f"{len(running)}.log", args, events=list(events),
                     controller_lost=controller_lost, adapter=adapter, adapter_delay=adapter_delay,
-                    initial=initial or {}, outage=outage, hang_at=hang_at)
+                    initial=initial or {}, outage=outage, hang_at=hang_at, timeout_at=timeout_at)
         running.append(vidx)
         return vidx
 

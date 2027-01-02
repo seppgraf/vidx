@@ -43,7 +43,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 
 ## Operation and recovery
 
-These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 and LOP-32, then LOP-30 with LOP-34, then LOP-33, then the rest by priority.
+These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 to LOP-33, then LOP-37, then LOP-30, then the rest by priority. LOP-37 comes before LOP-30, because automatic restarts open the controller again without anyone watching.
 
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |

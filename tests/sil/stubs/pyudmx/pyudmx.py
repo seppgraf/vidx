@@ -11,6 +11,7 @@ class uDMXDevice:
     Device = None
     sent = 0  # the counters belong to the adapter, so they survive a new uDMXDevice
     outage_end = None
+    timed_out = False
 
     def open(self):
         scenario = json.loads(os.environ["VIDX_SIL"])
@@ -29,6 +30,11 @@ class uDMXDevice:
         if scenario["hang_at"] == cls.sent + 1:
             log("hang")
             time.sleep(3600)
+        if scenario["timeout_at"] == cls.sent + 1 and not cls.timed_out:
+            cls.timed_out = True
+            log("outage")
+            time.sleep(1)  # the default timeout of pyusb
+            raise OSError(110, "Operation timed out")
         if scenario["outage"] and cls.outage_end is None and cls.sent + 1 == scenario["outage"][0]:
             cls.outage_end = time.monotonic() + scenario["outage"][1]
             self.stale = True
