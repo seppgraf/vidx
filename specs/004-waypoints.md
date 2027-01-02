@@ -14,7 +14,7 @@ There is one route. Curves, timed playback and changing the order of single wayp
 - **Route**: two or more waypoints in order, joined by straight lines. The first is the **start**, the last is the **end**.
 - **Saved route**: the route VIDX uses for movement. **Draft**: the waypoints recorded since programming was entered.
 - **Step**: one unit of a 16-bit position. The length of a line is `√(Δpan² + Δtilt²)` in steps.
-- **Centred**: the values of pan and tilt are both known, and both are in the dead zone of REQ-MOV-01 at the same moment. Where a requirement says that the stick has been centred once, a short moment is enough, also between two cycles. 003 uses the same definition.
+- **Centred**: the values of pan and tilt are both known, and both are in the dead zone of REQ-MOV-01 at the same moment. Only the values after a complete controller report (`SYN_REPORT`) count, not those between two events of the same report. Where a requirement says that the stick has been centred once, a short moment is enough, also between two cycles. 003 uses the same definition.
 - **Held for** a time: the button is pressed for this time without a break. VIDX acts when the time is reached, not when the button is released.
 - **Hold** (of the lamp): pan and tilt keep the last commanded position.
 - **Deflection**, **cycle** and **position**: as in [001-baseline.md](001-baseline.md).
