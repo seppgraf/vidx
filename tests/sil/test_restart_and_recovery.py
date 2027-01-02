@@ -5,6 +5,7 @@ that the mark is removed together with the change.
 """
 
 import os
+import re
 import signal
 import time
 from pathlib import Path
@@ -15,6 +16,7 @@ from test_baseline import CENTRE, CENTRED, light_button, pan, tilt, zoom
 not_implemented = pytest.mark.xfail(strict=True, raises=AssertionError, reason="spec 003 not implemented")
 
 START = 0x7F00
+ENDING = re.compile(r"Ending: *\w+")  # with a reason
 
 
 def running(pid):
@@ -164,6 +166,18 @@ def test_controller_lost_during_an_outage(start_vidx):
 
 
 @not_implemented
+@pytest.mark.req("REQ-OUT-01")
+@pytest.mark.parametrize("how", ["not found", "error"])
+def test_adapter_that_appears_shortly_after_the_start_is_used(start_vidx, how):
+    vidx = start_vidx(events=CENTRED, late=(1.5, how))
+    vidx.wait_for(lambda: vidx.records("adapter_open"), "adapter access")
+    time.sleep(3)
+    frames = vidx.frames()
+    assert len(frames) >= 5
+    assert frames[0].values[:5] == [127] * 5  # the startup frame comes first
+
+
+@not_implemented
 @pytest.mark.req("REQ-OUT-03")
 def test_waiting_for_the_stick_is_not_part_of_an_interruption(start_vidx):
     # Nothing is sent for 6 s because tilt is unknown. Then the first transmission fails.
@@ -173,7 +187,7 @@ def test_waiting_for_the_stick_is_not_part_of_an_interruption(start_vidx):
 
 
 @not_implemented
-@pytest.mark.req("REQ-OUT-01", "REQ-OUT-03", "REQ-OUT-05")
+@pytest.mark.req("REQ-OUT-01", "REQ-OUT-03", "REQ-OUT-05", "REQ-SRV-03")
 @pytest.mark.parametrize("failure", [{"adapter": False}, {"outage": (5, 60)}, {"hang_at": 5}],
                          ids=["missing at start", "lost", "hanging"])
 def test_program_ends_with_an_error_after_5_s_without_output(start_vidx, failure):
@@ -187,6 +201,7 @@ def test_program_ends_with_an_error_after_5_s_without_output(start_vidx, failure
     last = vidx.frames()[-1].time if vidx.frames() else vidx.records("adapter_open")[0]["time"]
     assert 4.9 <= ended - last <= 7.1
     assert not running(input_pid(vidx)) and not running(dmx_pid(vidx))
+    assert ENDING.search(vidx.output())
     if "hang_at" not in failure:
         attempts = [r["time"] for r in vidx.records("adapter_open")]
         assert len(attempts) >= 9
@@ -225,4 +240,4 @@ def test_reason_is_printed_when_the_program_ends(start_vidx):
     vidx.wait_for_frames(2)
     os.kill(dmx_pid(vidx), signal.SIGKILL)
     vidx.exit_code(timeout=2)
-    assert "Ending:" in vidx.output()
+    assert ENDING.search(vidx.output())

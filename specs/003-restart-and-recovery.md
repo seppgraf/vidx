@@ -18,6 +18,7 @@ Precedence over the other specs:
 
 - During controller loss, REQ-STP-01 to REQ-STP-03 and REQ-STP-08 in [002](002-safe-stop.md) take precedence over this spec: the lamp stays still and dark, and centring has no effect.
 - During a hold, this spec takes precedence over the movement and zoom requirements in [001](001-baseline.md) and over the second sentence of REQ-STP-07: a stick held still does not move the lamp.
+- The startup frame (REQ-SYS-03) is sent successfully only once per start. When the adapter is opened again after that, REQ-OUT-01 applies instead.
 - REQ-OUT-03 and REQ-OUT-04 take precedence over REQ-STP-04: without a working DMX output, VIDX ends also after controller loss.
 
 ## Movement after a start
