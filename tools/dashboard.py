@@ -20,13 +20,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))  # so that the script also runs as a file
 
-from tools.trace import read_requirements  # noqa: E402
+from tools.trace import read_planned, read_requirements  # noqa: E402
 
 POINT = re.compile(r"^\| (LOP-\d+) \| (.+) \| (High|Medium|Low) \| (.+) \|$", re.MULTILINE)
 PRIORITIES = ["High", "Medium", "Low"]
 LEVELS = ["Unit", "SIL"]
 AREAS = {"INP": "Input", "STA": "Shared state", "MOV": "Pan and tilt", "ZOM": "Zoom", "LGT": "Light",
-         "DMX": "DMX output", "SYS": "Start", "STP": "Safe stop"}
+         "DMX": "DMX output", "SYS": "Start", "STP": "Safe stop", "WPT": "Waypoints",
+         "WPP": "Waypoint programming", "WPF": "Route file"}
 # Status -> (CSS class, symbol). The symbol keeps the meaning without colour.
 WORST_FIRST = ["Failed", "Skipped", "Expected failure", "Passed"]
 STATUS = {"Passed": ("good", "✓"), "Failed": ("bad", "✕"), "No test": ("bad", "–"),
@@ -229,6 +230,8 @@ def main() -> None:
     parser.add_argument("--result", default="", help="result of all checks, e.g. success")
     args = parser.parse_args()
     requirements, _ = read_requirements(ROOT / "specs")
+    for req in read_planned(ROOT / "specs"):  # not implemented yet, so there is nothing to verify
+        del requirements[req]
     paths = sorted(args.reports.rglob("*.xml"))
     page = build(merge([read_report(path) for path in paths]), requirements,
                  read_open_points(ROOT / "docs" / "open-points.md"),

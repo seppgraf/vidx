@@ -1,3 +1,4 @@
+from tools import dashboard
 from tools.dashboard import build, merge, read_open_points, read_report
 
 REPORT = """<testsuites><testsuite>
@@ -54,3 +55,18 @@ def test_one_failed_test_breaks_the_requirement_and_text_is_escaped(tmp_path):
     assert "Passed" in rows["REQ-MOV-01"]
     assert "Failed" in rows["REQ-MOV-02"]
     assert "No test" in rows["REQ-MOV-03"]
+
+
+def test_planned_requirements_are_left_out(tmp_path, monkeypatch):
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "reports").mkdir()
+    (tmp_path / "docs" / "open-points.md").write_text("")
+    (tmp_path / "specs" / "a.md").write_text("Status: Planned\n\n| REQ-NEW-01 | Flies. | Unit |\n")
+    (tmp_path / "specs" / "b.md").write_text("Status: approved\n\n| REQ-MOV-01 | Moves. | Unit |\n")
+    monkeypatch.setattr(dashboard, "ROOT", tmp_path)
+    monkeypatch.setattr("sys.argv", ["dashboard.py", str(tmp_path / "reports"), str(tmp_path / "out.html")])
+    dashboard.main()
+    page = (tmp_path / "out.html").read_text()
+    assert "REQ-MOV-01" in page
+    assert "REQ-NEW-01" not in page

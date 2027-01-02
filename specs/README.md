@@ -10,6 +10,7 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 - Every requirement names the lowest test level that can prove it: Unit, SIL, HIL or Lamp.
 - Known weaknesses get a `DEV-<two digits>` id. They describe what happens today, not what is wanted.
 - Merging a pull request with a spec approves the spec. Every spec on `main` is therefore approved.
+- A spec that is merged without tests before its implementation has a status line that starts with `Status: Planned`. Its requirements need no test yet. The pull request that implements it changes the status, and CI fails as soon as one of these requirements has a test while the status is still planned.
 
 `uv run python tools/trace.py` shows which requirement has a test. Mark a test with a requirement only if the test covers all of it.
 
@@ -18,5 +19,6 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 | [001-baseline.md](001-baseline.md) | Behaviour of the code at commit `479ea75` | Approved with pull request 7 |
 | [002-safe-stop.md](002-safe-stop.md) | Lamp stands still and goes dark when the controller is lost | Approved with pull request 9 |
 | [003-restart-and-recovery.md](003-restart-and-recovery.md) | VIDX recovers from DMX failures, and the lamp moves only after the stick was centred | Not implemented yet |
+| [004-waypoints.md](004-waypoints.md) | Record a route and drive the lamp along it with the stick | Planned |
 
 New specs start from [template.md](template.md).
