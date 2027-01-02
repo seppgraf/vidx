@@ -40,6 +40,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-15 | The lamp makes a small jump after the startup frame (DEV-05). | Low | Open |
 | LOP-16 | The dead zone is wider for zoom and not centred for pan and tilt (DEV-08, DEV-09). | Low | Open |
 | LOP-17 | Six controls are recorded but have no effect (DEV-10). Use or remove them. | Low | Open |
+| LOP-50 | The mode planned in [004-waypoints.md](../specs/004-waypoints.md) is visible only in the messages. At the lamp, nobody sees whether the stick moves it freely, along the route or not at all. Decide whether the controller should show it, for example with its light or vibration. | Low | Open |
 
 ## Operation and recovery
 

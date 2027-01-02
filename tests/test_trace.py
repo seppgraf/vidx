@@ -1,4 +1,4 @@
-from tools.trace import read_requirements, read_tests
+from tools.trace import read_planned, read_requirements, read_tests
 
 
 def test_requirements_are_read_and_duplicates_reported(tmp_path):
@@ -17,3 +17,9 @@ def test_marked_tests_are_found(tmp_path):
         'def test_c(x): pass\n')
     assert read_tests(tmp_path) == {
         "REQ-MOV-01": ["test_a"], "REQ-MOV-02": ["test_a"], "REQ-MOV-03": ["test_c"]}
+
+
+def test_only_specs_with_status_planned_are_planned(tmp_path):
+    (tmp_path / "a.md").write_text("Status: Planned, not implemented.\n\n| REQ-NEW-01 | Flies. | Unit |\n")
+    (tmp_path / "b.md").write_text("Status: approved, not Planned\n\n| REQ-MOV-01 | Moves. | Unit |\n")
+    assert read_planned(tmp_path) == {"REQ-NEW-01"}
