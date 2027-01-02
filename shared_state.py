@@ -9,6 +9,8 @@ AXIS = "axis"      # continuous value, overwritten by the writer
 BUTTON = "button"  # 0/1 level, overwritten by the writer
 LATCH = "latch"    # set to 1 by the writer, consumed (cleared) by the reader
 
+DEAD_ZONE = range(117, 138)  # axis values that count as centred
+
 
 @dataclass
 class ControllerState:
@@ -22,6 +24,8 @@ class ControllerState:
     action_4: int = 0
     light_toggle: int = 0
     effect_toggle: int = 0
+    stick_centred: int = 0
+    zoom_centred: int = 0
 
 
 # name -> (slot index, kind, min, max). Single source of truth for the layout.
@@ -36,6 +40,9 @@ SCHEMA = {
     "action_4": (7, BUTTON, 0, 1),
     "light_toggle": (8, LATCH, 0, 1),
     "effect_toggle": (9, LATCH, 0, 1),
+    # Set by SharedState.update, not by the controller. They also catch a centring between two cycles.
+    "stick_centred": (10, LATCH, 0, 1),
+    "zoom_centred": (11, LATCH, 0, 1),
 }
 
 ARRAY_SIZE = max(i for i, *_ in SCHEMA.values()) + 1
@@ -88,11 +95,20 @@ class SharedState:
 
     def set(self, name, value):
         """Update a single field. Latch fields only latch on a truthy value."""
-        idx, kind, *_ = SCHEMA[name]
-        if kind == LATCH and not value:
-            return
+        self.update([(name, value)])
+
+    def update(self, changes):
+        """Apply the (name, value) changes of one controller report in one step."""
         with self.array.get_lock():
-            self.array[idx] = _clamp(name, value)
+            for name, value in changes:
+                idx, kind, *_ = SCHEMA[name]
+                if kind != LATCH or value:
+                    self.array[idx] = _clamp(name, value)
+            state = deserialize(self.array[:])
+            if state.pan in DEAD_ZONE and state.tilt in DEAD_ZONE:
+                self.array[SCHEMA["stick_centred"][0]] = 1
+            if state.zoom in DEAD_ZONE:
+                self.array[SCHEMA["zoom_centred"][0]] = 1
 
     def consume(self, name, timeout=None):
         """Atomically read and clear a latch field; returns True if it was set. Timeout as in read()."""

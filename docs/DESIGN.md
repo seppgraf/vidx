@@ -6,7 +6,8 @@ How the code is divided and how the parts work together. `ARCHITECTURE.md` cover
 
 | Module | Responsibility | Depends on |
 | --- | --- | --- |
-| `main.py` | Command line, starting the processes, movement calculation, DMX loop | `dmx`, `inputs`, `shared_state`, `pyudmx` (imported in the DMX process) |
+| `main.py` | Command line, starting and supervising the processes, movement calculation, DMX loop | `dmx`, `dmx_output`, `inputs`, `shared_state` |
+| `dmx_output.py` | Opening the adapter, sending, retrying | `pyudmx` (imported in the DMX process) |
 | `dmx.py` | Lamp state, fixture profiles, 512-channel frame | Standard library only |
 | `shared_state.py` | Control names, value ranges, exchange between processes | Standard library only |
 | `inputs/base.py` | Interface for input sources | Standard library only |
@@ -18,7 +19,8 @@ flowchart LR
     main --> inputs
     main --> shared_state
     main --> dmx
-    main -.-> pyudmx
+    main --> dmx_output
+    dmx_output -.-> pyudmx
     inputs -.-> evdev
 ```
 
@@ -28,18 +30,22 @@ Dotted arrows are hardware libraries, imported only when the process needs them.
 
 | Interface | Contract |
 | --- | --- |
-| `InputSource.run(state)` | Blocks, and calls `state.set(name, value)` for each control change |
-| `SharedState.set(name, value)` | Limits the value to its range. For toggles, only a value other than 0 has an effect |
+| `InputSource.run(state)` | Blocks. Passes on the values at start, then calls `state.update(changes)` once per complete controller report |
+| `SharedState.update(changes)` | Writes a list of `(name, value)` under one lock. Limits each value to its range. For toggles, only a value other than 0 has an effect. Then sets `stick_centred` and `zoom_centred` if the values are in the dead zone |
+| `SharedState.set(name, value)` | `update` with a single change |
 | `SharedState.read(timeout)` | Returns a `ControllerState` snapshot taken under one lock. Raises `TimeoutError` if the lock is not free in time |
 | `SharedState.consume(name, timeout)` | Returns whether a toggle was pending and clears it, under one lock. Same timeout |
 | `controller_lost` | `multiprocessing.Event`. The main process sets it once, when the input process has ended. It is never cleared |
+| `output_deadline` | Shared time on the monotonic clock, without a lock. `DmxOutput` moves it forward. When it has passed, the main process ends VIDX |
+| `DmxOutput.send(make_frame)` | Returns only after a successful transmission. Calls `make_frame` again for every attempt. Returns whether an interruption of more than 2 s has ended |
+| `DmxOutput.nothing_to_send()` | Called while the DMX process waits on purpose, so that the wait does not count as an interruption |
 | `FixtureProfile.encode(state)` | Returns `channel_count` bytes in fixture channel order |
 | `Fixture.serialize(state)` | Returns 512 values with the profile output at the start address |
-| `uDMXDevice.send_multi_value(channel, values)` | External. Raises `ValueError` if `open()` found no adapter. `open()` reports that only by returning `False`, which VIDX does not check |
+| `uDMXDevice.send_multi_value(channel, values)` | External. Raises `ValueError` if `open()` found no adapter. `open()` reports that only by returning `False`. A failed transfer raises `USBError`, which is an `OSError` |
 
 ## Data
 
-- `ControllerState`: ten integers, one per control. `SCHEMA` in `shared_state.py` defines slot, kind and range. Kinds are axis (latest value), button (0 or 1) and latch (pending until consumed).
+- `ControllerState`: twelve integers, one per control and two latches for centring. `SCHEMA` in `shared_state.py` defines slot, kind and range. Kinds are axis (latest value), button (0 or 1) and latch (pending until consumed).
 - `MovingHeadState`: pan and tilt with 16 bits, zoom with 8 bits, light on or off. Immutable, built once per cycle.
 - `Fixture`: a profile plus a start address, checked on creation.
 
@@ -54,20 +60,22 @@ sequenceDiagram
     participant S as SharedState
     participant D as DMX process
     participant U as uDMX adapter
+    C->>I: current axis values
+    I->>S: update(changes)
     D->>U: open, startup frame
     loop until pan and tilt are not 0
         D->>S: read
     end
-    C->>I: event
-    I->>S: set(name, value)
+    C->>I: events, SYN_REPORT
+    I->>S: update(changes)
     loop every cycle
         alt controller_lost is set
             D->>D: keep position, light off
         else
-            D->>S: read, consume(light_toggle)
-            D->>D: move
+            D->>S: read, consume(light_toggle, centring latches)
+            D->>D: move what is not held
         end
-        D->>U: send_multi_value(1, 512 values)
+        D->>U: send_multi_value(1, 512 values), again every 0.3 s until it succeeds
         D->>D: sleep 0.1 s
     end
 ```
@@ -78,7 +86,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Controller | Call `EvdevSource.translate` | Replacement `evdev` module that plays events |
 | DMX adapter | `Mock` in place of `pyudmx` | Replacement `pyudmx` module that records frames |
-| Time | Replace `main.sleep` | Real time, with tolerances |
+| Time | Replace `main.sleep`, or `sleep` and `monotonic` in `dmx_output` | Real time, with tolerances |
 
 The SIL tests in `tests/sil/` place replacement modules on `PYTHONPATH` and so run the unchanged program with both processes. The replacements record every access to a log that the tests evaluate.
 
@@ -86,4 +94,4 @@ The SIL tests in `tests/sil/` place replacement modules on `PYTHONPATH` and so r
 
 - `main.py` mixes start-up, movement calculation and output. Separating them is a candidate for the refactoring phase.
 - The input source is fixed to `evdev` in `main()`, and its device path cannot be set from outside.
-- The main process watches only the input process (ADR 0003). Nobody watches the DMX process or the main process. See DEV-02, DEV-03 and DEV-06 in `specs/001-baseline.md`.
+- The main process watches both child processes (ADR 0003 and 0004). Nobody watches the main process. See DEV-03 and DEV-06 in `specs/001-baseline.md`.

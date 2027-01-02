@@ -10,18 +10,18 @@ The current implementation controls one fixture at a time. The fixture profile a
 
 ## 2. Runtime architecture
 
-The main module creates a synchronized `multiprocessing.Array` of 10 C integers, wrapped by `SharedState`, and starts two child processes:
+The main module creates a synchronized `multiprocessing.Array` of 12 C integers, wrapped by `SharedState`, and starts two child processes:
 
 1. The input process runs `EvdevSource.run`, which opens `/dev/input/event4` and continuously reads evdev events.
 2. `dmx_process` opens a `pyudmx.uDMXDevice`, initializes the fixture output, and runs the control loop.
 
-The input process writes each input value as its event arrives; the DMX process reads all values on each iteration. `SharedState.read` holds the array lock while it copies, so each iteration works on a consistent snapshot.
+The input process first writes the current axis values, then the changes of each complete controller report (`SYN_REPORT`); the DMX process reads all values on each iteration. `SharedState.read` holds the array lock while it copies, so each iteration works on a consistent snapshot.
 
 ```text
 Game controller
       │ hardware events (e.g. Linux evdev)
       ▼
-InputSource (inputs/) ── set(control) ──► shared Array[10] (via SharedState)
+InputSource (inputs/) ── update(changes) ──► shared Array[12] (via SharedState)
                                   │ reads
                                   ▼
                             dmx_process
@@ -33,11 +33,13 @@ InputSource (inputs/) ── set(control) ──► shared Array[10] (via Shared
                          Moving-head fixture
 ```
 
-The main process waits for the input process. When it ends for any reason, the main process sets the `controller_lost` event, and the DMX loop then holds the position and switches the light off (`specs/002-safe-stop.md`, ADR 0003). There is no coordinated shutdown protocol; both child processes are expected to keep running.
+The main process supervises both child processes. When the input process ends for any reason, the main process sets the `controller_lost` event, and the DMX loop then holds the position and switches the light off (`specs/002-safe-stop.md`, ADR 0003).
+
+The DMX process retries a failed transmission every 0.3 s. When it has ended, or has sent nothing for 5 s although it should have, the main process kills both child processes and ends with exit code 1 (`specs/003-restart-and-recovery.md`, ADR 0004). There is no other coordinated shutdown.
 
 ## 3. Input processing and shared state
 
-Control logic only knows hardware-neutral *semantic controls* (`tilt`, `pan`, `zoom`, `light_toggle`, ...). Hardware is isolated behind the `InputSource` interface (`inputs/base.py`): an adapter implements a blocking `run(state)` and calls `state.set(control, value)`. `inputs/evdev_source.py` (`EvdevSource`) owns the device path and the evdev-code-to-control maps and is the only module that imports `evdev` (lazily). `inputs/fake_source.py` replays scripted events for tests. `main.py` builds a source with `create_source(name, **options)` and runs `source.run` in the input process. The `Event code` column below describes the evdev adapter.
+Control logic only knows hardware-neutral *semantic controls* (`tilt`, `pan`, `zoom`, `light_toggle`, ...). Hardware is isolated behind the `InputSource` interface (`inputs/base.py`): an adapter implements a blocking `run(state)` and calls `state.update(changes)` once per controller report. `inputs/evdev_source.py` (`EvdevSource`) owns the device path and the evdev-code-to-control maps and is the only module that imports `evdev` (lazily). `inputs/fake_source.py` replays scripted events for tests. `main.py` builds a source with `create_source(name, **options)` and runs `source.run` in the input process. The `Event code` column below describes the evdev adapter.
 
 The input device path is fixed at `/dev/input/event4`. Axis events are copied directly into shared memory; values are not normalized, calibrated, or filtered beyond the dead zone applied later to pan and tilt.
 
@@ -53,12 +55,16 @@ The input device path is fixed at `/dev/input/event4`. Axis events are copied di
 | 7 | 308 | `BTN_WEST` | `action_4` — stored, unused |
 | 8 | 310 | `BTN_TL` | `light_toggle` — one-shot light toggle request |
 | 9 | 311 | `BTN_TR` | `effect_toggle` — one-shot request; unused |
+| 10 | none | none | `stick_centred` — set when pan and tilt were centred |
+| 11 | none | none | `zoom_centred` — set when the zoom axis was centred |
 
-The layout is defined once in `shared_state.py` (`SCHEMA`, `ControllerState`). `SharedState` serializes/deserializes the array under its lock (`read`, `write`, `set`) and `consume(name)` atomically reads and clears one-shot latch fields (`light_toggle`, `effect_toggle`). Values are clamped to the schema range (axes 0–255, buttons 0/1). The array holds 10 slots.
+The layout is defined once in `shared_state.py` (`SCHEMA`, `ControllerState`). `SharedState` serializes/deserializes the array under its lock (`read`, `write`, `set`, `update`) and `consume(name)` atomically reads and clears one-shot latch fields (`light_toggle`, `effect_toggle` and the two centring latches). Values are clamped to the schema range (axes 0–255, buttons 0/1). The array holds 12 slots.
 
 The code uses numeric evdev event codes and some inline labels that do not match the conventional Linux axis names (for example, code 0 is conventionally `ABS_X`, not `ABS_Z`). The table preserves the implementation's comments while making the numeric values explicit.
 
 The DMX process waits until shared indices 0 and 1 are both nonzero before entering its control loop. This is a simple startup gate, not a synchronization handshake; it can wait indefinitely if either axis remains zero.
+
+In the loop, pan and tilt stay where they are until the stick was centred once, and zoom until its own axis was. The same applies again after an interruption of the DMX output of more than 2 s.
 
 ## 4. DMX output and channel mapping
 
@@ -133,7 +139,7 @@ The launcher and unit are separate from the Python process architecture: systemd
 - Controller mappings, movement thresholds, and deployment paths are not configurable at launch.
 - After the controller disconnects, the lamp stops and goes dark, but VIDX has to be restarted before the controller works again (DEV-01 in `specs/001-baseline.md`, which lists all known deviations).
 - Startup waits indefinitely for nonzero pan and tilt inputs; no timeout or user-facing failure handling is implemented.
-- Device-open errors, disconnections, DMX-send failures, and child-process failures are not recovered or reported through a structured logging system.
+- VIDX recovers from DMX failures of up to 5 s. After longer ones it ends with an error, and has to be started again by hand until `vidx.service` does it (LOP-30). Messages go to the standard output only.
 - There is no signal-driven shutdown path or explicit DMX device close in the control loop.
 - DMX channel meanings are fixture-specific; incorrect mapping can produce unexpected fixture behavior.
 - No emergency-stop action is implemented. An operator should retain a way to disable the fixture independently.

@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-not_implemented = pytest.mark.xfail(strict=True, raises=AssertionError, reason="spec 003 not implemented")
+# Automatic restarts wait for LOP-37, see LOP-30 in docs/open-points.md.
+not_implemented = pytest.mark.xfail(strict=True, raises=AssertionError, reason="LOP-30")
 
 
 @pytest.fixture

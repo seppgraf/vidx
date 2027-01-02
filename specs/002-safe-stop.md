@@ -46,7 +46,7 @@ REQ-STP-04 keeps the hold position and the dark light under the control of VIDX.
 - **Controller lost before pan and tilt have both reported a value:** the control loop does not begin (REQ-SYS-04). Only the startup frame is sent, so the lamp stands still and the light is off. This stays as it is (DEV-03, DEV-12).
 - **Controller lost after both have reported, but before the control loop begins:** this can happen while the DMX adapter is being opened. The loop then begins with the last stick values, so REQ-STP-08 applies.
 - **Input process killed while it writes a control value:** REQ-STP-09 covers this. The SIL tests cannot hit this moment, so it has a unit test.
-- **DMX adapter lost:** VIDX can no longer reach the lamp, so this spec cannot help (DEV-02).
+- **DMX adapter lost:** VIDX can no longer reach the lamp, so this spec cannot help. See [003-restart-and-recovery.md](003-restart-and-recovery.md).
 - **Main process terminated:** not covered (DEV-06).
 
 ## Not covered

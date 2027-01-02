@@ -32,8 +32,8 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-08 | If only the main process is terminated, the other two keep controlling the lamp. There is no orderly shutdown (DEV-06). Under systemd the other two are ended as well, but the last frame sent can have the light on. | High | Open |
 | LOP-09 | The device and its value range are not checked. An unsuitable device can move the lamp at full speed (DEV-11). | High | Open |
 | LOP-10 | There is no emergency stop: no button stops the lamp and switches the light off. Sebastian decides whether one is wanted. | Medium | Open |
-| LOP-11 | When the DMX adapter is lost during operation, VIDX can no longer switch the light off and does not recover (DEV-02). Whether the lamp stays lit has not been tested. | High | Open |
-| LOP-28 | A DMX adapter missing at start goes unnoticed (DEV-02). | Medium | Open |
+| LOP-11 | When the DMX adapter is lost during operation, VIDX can no longer switch the light off and does not recover (DEV-02). Whether the lamp stays lit is part of LOP-41. | High | Done in #22 |
+| LOP-28 | A DMX adapter missing at start goes unnoticed (DEV-02). | Medium | Done in #22 |
 | LOP-12 | A controller missing at start goes unnoticed (DEV-03). The SIL simulation cannot reproduce this yet. | Medium | Open |
 | LOP-13 | The cycle has no upper time limit, and movement is per cycle instead of per second (DEV-07). A slow USB transfer could also exceed the 0.3 s of the safe stop. | Medium | Open |
 | LOP-14 | The control loop does not begin while pan or tilt is 0, and until then the light button has no visible effect (DEV-04, DEV-12). | Low | Open |
@@ -44,27 +44,29 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 
 ## Operation and recovery
 
-These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 to LOP-34, then LOP-37 and LOP-19, then LOP-30, then the rest by priority. LOP-34, LOP-37 and LOP-19 come before LOP-30, because automatic restarts open the controller again and can move the lamp without anyone watching.
+These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-41, then LOP-37, then LOP-30, then the rest by priority. LOP-37 comes before LOP-30, because automatic restarts open the controller again without anyone watching.
 
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |
 | LOP-30 | systemd does not restart VIDX after a failure, because `vidx.service` sets no `Restart=` and the default is `no`. Add `Restart=on-failure` with a `RestartSec=` of a few seconds: with the default of 0.1 s, a missing adapter would soon use up the allowed number of starts. Works only together with LOP-31. Specified in [003](../specs/003-restart-and-recovery.md). | Medium | Open |
-| LOP-31 | The main process does not notice that the DMX process has ended, so the service looks healthy without output. When both child processes have failed, VIDX ends with exit code 0, which systemd takes for success (observed). As soon as the DMX process ends, VIDX has to end the input process and then itself with an error. Otherwise it waits for the input process and never ends. This is the common cause of LOP-11 and LOP-28. Specified in 003. | High | Open |
-| LOP-32 | A single failed USB transfer ends the DMX output for good, and the lamp is left with the last frame, possibly with the light on (observed). pyusb gives up a transfer after 1 s. Retry and reopen the adapter for a limited time, then end with an error. Specified in 003. | High | Open |
-| LOP-33 | A DMX loop that hangs is not detected (observed), and the lamp is left with the last frame, possibly with the light on. Specified in 003 without a systemd watchdog: VIDX itself ends after 5 s without a transmission (REQ-OUT-03). | High | Open |
-| LOP-34 | After an automatic restart the lamp would swing to its start position and follow a stick that is still deflected. Sebastian decides when it may move again, for example only after the stick was centred once. Same question as in LOP-06, and to be settled before LOP-30. Decided on 2027-01-02: only after the stick was centred. Specified in 003, not implemented yet. | High | Open |
+| LOP-31 | The main process does not notice that the DMX process has ended, so the service looks healthy without output. When both child processes have failed, VIDX ends with exit code 0, which systemd takes for success (observed). As soon as the DMX process ends, VIDX has to end the input process and then itself with an error. Otherwise it waits for the input process and never ends. This is the common cause of LOP-11 and LOP-28. Specified in 003. | High | Done in #22 |
+| LOP-32 | A single failed USB transfer ends the DMX output for good, and the lamp is left with the last frame, possibly with the light on (observed). pyusb gives up a transfer after 1 s. Retry and reopen the adapter for a limited time, then end with an error. Specified in 003. | High | Done in #22 |
+| LOP-33 | A DMX loop that hangs is not detected (observed), and the lamp is left with the last frame, possibly with the light on. Specified in 003 without a systemd watchdog: VIDX itself ends after 5 s without a transmission (REQ-OUT-03). | High | Done in #22 |
+| LOP-34 | After an automatic restart the lamp would swing to its start position and follow a stick that is still deflected. Sebastian decides when it may move again, for example only after the stick was centred once. Same question as in LOP-06, and to be settled before LOP-30. Decided on 2027-01-02: only after the stick was centred. Specified in 003. | High | Done in #22 |
 | LOP-35 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX ignores it. If the release of a stick is lost, the lamp keeps moving until the next event of that axis. Read the current axis values again in this case. Found in the code, not observed. | High | Open |
-| LOP-36 | Status messages do not reach the systemd journal while VIDX runs, and are lost when it is stopped, because Python buffers them (observed with output to a file). Specified in 003. | Medium | Open |
+| LOP-36 | Status messages do not reach the systemd journal while VIDX runs, and are lost when it is stopped, because Python buffers them (observed with output to a file). Specified in 003. | Medium | Done in #22 |
 | LOP-37 | The number in `/dev/input/event4` can change after a reconnect or reboot. Linux also creates a motion sensor device for a PS4 controller, which uses the same axis codes as pan and tilt with a far larger range, so opening it would trigger LOP-09. Find the controller by its name and capabilities instead. | High | Open |
 | LOP-38 | The service runs as root. Use an own user with access to only the controller and the adapter. | Low | Open |
 | LOP-39 | It is not known what happens when the Raspberry Pi itself freezes or loses power: whether its hardware watchdog is on, and what the adapter and the lamp do without new data. Until then the light may stay on. Test it on the real hardware. | High | Open |
+| LOP-41 | Lamp test of restart and recovery by Sebastian on the real hardware, with the steps in [003](../specs/003-restart-and-recovery.md). | High | Open |
+| LOP-42 | Make failures less visible, an idea from Sebastian for later: detect them as fast as possible, and after a restart continue with the position and the light status from before the failure instead of the start position with the light off. Today a restart follows 2 s to 7 s after a failure, plus 5 s of waiting. Needs a spec, and has to fit the rule that the stick is centred first (LOP-34). | Low | Open |
 
 ## Specification
 
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |
 | LOP-18 | Operation on the Raspberry Pi (`vidx.service`, `start.sh`) is only partly specified: 003 covers the restart after a failure. | Medium | Open |
-| LOP-19 | The lamp moves to its start position when VIDX starts. The spec gives the values but does not name this movement. With 003 it also happens after every automatic restart, with the light off and without anyone watching. Sebastian decides before LOP-30 whether this is acceptable. | High | Open |
+| LOP-19 | The lamp moves to its start position when VIDX starts. The spec gives the values but does not name this movement. With 003 it also happens after every automatic restart, with the light off and without anyone watching. Decided by Sebastian on 2027-01-02: acceptable for now. LOP-42 may replace it later. | High | Done in #22 |
 | LOP-20 | REQ-INP-05, REQ-STA-02, REQ-STA-04, REQ-STA-05 and REQ-DMX-06 describe internals and fit better in `docs/DESIGN.md`. | Low | Open |
 | LOP-21 | The specs describe axis values and event codes, but not which stick and direction they are on the real controller. | Low | Open |
 

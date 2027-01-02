@@ -94,7 +94,7 @@ These behaviours exist today and are probably not wanted. "Observed" means seen 
 | Id | What happens today | Evidence |
 | --- | --- | --- |
 | DEV-01 | After the controller disconnects, VIDX does not reconnect. Controller input stays dead until VIDX is restarted. At the baseline the lamp also kept moving with the light on, which [002-safe-stop.md](002-safe-stop.md) has fixed. | Observed |
-| DEV-02 | When the DMX adapter is missing at start or lost during operation, the DMX process ends with an error, but VIDX keeps running without output and does not recover. | Observed |
+| DEV-02 | At the baseline, the DMX process ended with an error when the DMX adapter was missing at start or lost during operation, but VIDX kept running without output. [003-restart-and-recovery.md](003-restart-and-recovery.md) has fixed this: VIDX recovers from short failures and ends with an error after longer ones. Until LOP-30, nothing starts it again. | Observed |
 | DEV-03 | When the controller is missing at start, VIDX sends the startup frame and then waits forever. | Observed |
 | DEV-04 | If pan or tilt is held exactly at 0 at start, the control loop does not begin. | Observed |
 | DEV-05 | The startup frame uses position 32639 and the control loop starts at 32512, so the lamp makes a small jump. | Observed |
