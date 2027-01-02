@@ -55,6 +55,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-14 | After the startup frame, VIDX shall begin the control loop as soon as the values of pan and tilt are both known, also when a value is 0. With REQ-RST-04 in 003, they are known at start without an event. This replaces REQ-SYS-04. | SIL |
 | REQ-WPT-15 | In Ready and Selected, the lamp shall hold, whatever the left stick does. | SIL |
 | REQ-WPT-37 | Whenever this spec says that the lamp shall hold or stop, in any mode, the commanded pan and tilt position shall be constant from 0.3 s after the cause at the latest, until this spec allows movement again. The cause is the button press, the reported axis value, or the moment at which a button has been held for the required time. | SIL |
+| REQ-WPT-17 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX shall continue with the current values of all axes and buttons. In every mode, pan and tilt shall hold until the stick has been centred once from then on, and Approach shall change to Ready. Any of the five buttons held at that moment shall have no effect until it is pressed again. | SIL |
 
 ## Programming
 
@@ -140,6 +141,7 @@ The manual is written together with the implementation. This example shows the s
 | 7 | Leave the stick in the centre, press East | The lamp moves slowly to the start |
 | 8 | Wait 1 s after it has arrived, then push the stick up | The lamp moves along the route towards the end |
 | 9 | Press South | Manual. The stick moves the lamp again once it has been centred |
+| 10 | What does the lamp do when Linux has lost controller events? (Added with [ADR 0005](../docs/adr/0005-controller-reports-and-pure-control.md)) | It stops until the stick has been centred once, and an approach is canceled. | REQ-WPT-17 |
 
 ## Messages
 
@@ -155,7 +157,7 @@ The manual is written together with the implementation. This example shows the s
 - **Restart:** REQ-WPT-05 applies, so the lamp follows the route again only after an endpoint was selected and confirmed. In Manual, the stick moves the lamp only after it has been centred once, as Sebastian decided for LOP-34. REQ-WPT-10 includes this. REQ-RST-01 in the spec for restart and recovery (003, written in parallel) defines it for VIDX without waypoints.
 - **DMX adapter lost:** VIDX can no longer reach the lamp (DEV-02, LOP-32). This spec does not change that.
 - **Control loop delayed or DMX output interrupted:** REQ-WPT-34 and REQ-WPT-35. An approach does not continue by itself afterwards. After a longer DMX interruption, REQ-OUT-02 in 003 applies as well. A loop that hangs completely cannot stop the lamp itself (LOP-33).
-- **Lost controller events:** if Linux drops the release of the stick, the lamp keeps moving along the route until the next event, at the latest to its end. If it drops the deflection or the press that should cancel an approach, the approach continues until the stick is moved or East is pressed again. If it drops the release of a button, a short press can count as held. LOP-35 covers this and should be resolved before this spec is implemented.
+- **Lost controller events:** if Linux drops events, a release of the stick or a press that should cancel an approach can be missing. REQ-WPT-17 therefore stops the lamp as soon as Linux reports the loss. Until then, the lamp keeps moving.
 
 ## Changes to existing specs
 
