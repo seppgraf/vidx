@@ -6,7 +6,7 @@
 
 ## Verification
 
-<!-- Which level: unit, SIL, HIL, lamp. Paste results. Give a reason for every changed or removed test. -->
+<!-- Which level: unit, SIL, HIL, lamp. Paste results. Give a reason for every changed or removed test, and for every class from docs/testing.md without a test. -->
 
 ## Needs a lamp test
 

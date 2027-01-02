@@ -8,11 +8,12 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 - Ids have the form `REQ-<AREA>-<two digits>`. An id is never reused, even after its requirement is removed.
 - "Shall" is binding. How the code achieves it belongs in `docs/DESIGN.md`.
 - Every requirement names the lowest test level that can prove it: Unit, SIL, HIL or Lamp.
+- New specs list the classes of each input and what happens in them. [testing.md](../docs/testing.md) describes how tests are derived from that.
 - Known weaknesses get a `DEV-<two digits>` id. They describe what happens today, not what is wanted.
 - Merging a pull request with a spec approves the spec. Every spec on `main` is therefore approved.
 - A spec that is merged without tests before its implementation has a status line that starts with `Status: Planned`. Its requirements need no test yet. The pull request that implements it changes the status, and CI fails as soon as one of these requirements has a test while the status is still planned.
 
-`uv run python tools/trace.py` shows which requirement has a test. Mark a test with a requirement only if the test covers all of it.
+`uv run python tools/trace.py` shows which requirement has a test. All tests marked with a requirement together have to cover all of it.
 
 | File | Content | Status |
 | --- | --- | --- |

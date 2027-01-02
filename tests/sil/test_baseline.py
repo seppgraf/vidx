@@ -120,6 +120,15 @@ def test_each_press_toggles_the_light_once(start_vidx):
 
 
 @pytest.mark.req("REQ-LGT-02")
+def test_held_button_switches_the_light_once(start_vidx):
+    # Held for about five cycles, so that the release falls into a later cycle than the press.
+    vidx = start_vidx(events=[*CENTRED, light_button(1, after=0.3), light_button(0, after=0.5)])
+    vidx.wait_for(lambda: any(f.light != (0, 0) for f in vidx.frames()), "light")
+    lights = [f.light for f in vidx.wait_for_frames(len(vidx.frames()) + 10)]
+    assert set(lights[lights.index((255, 255)):]) == {(255, 255)}
+
+
+@pytest.mark.req("REQ-LGT-02")
 def test_presses_before_the_first_cycle_count_as_one(start_vidx):
     presses = [light_button(1), light_button(0), light_button(1), light_button(0)]
     frames = start_vidx(events=[*presses, *CENTRED]).wait_for_frames(4)
@@ -144,7 +153,8 @@ def test_cycle_time(start_vidx):
 
 
 @pytest.mark.req("REQ-SYS-02")
-@pytest.mark.parametrize("args", [("--dmx-address", "0"), ("--dmx-address", "501"), ("--fixture", "unknown")])
+@pytest.mark.parametrize("args", [("--dmx-address", "0"), ("--dmx-address", "501"), ("--fixture", "unknown"),
+                                  ("--dmx-address", "ten")])
 def test_invalid_arguments_end_the_program_before_hardware_is_opened(start_vidx, args):
     vidx = start_vidx(*args)
     assert vidx.process.wait(timeout=10) == 2

@@ -41,6 +41,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-16 | The dead zone is wider for zoom and not centred for pan and tilt (DEV-08, DEV-09). | Low | Open |
 | LOP-17 | Six controls are recorded but have no effect (DEV-10). Use or remove them. | Low | Open |
 | LOP-50 | The mode planned in [004-waypoints.md](../specs/004-waypoints.md) is visible only in the messages. At the lamp, nobody sees whether the stick moves it freely, along the route or not at all. Decide whether the controller should show it, for example with its light or vibration. | Low | Open |
+| LOP-52 | The spec does not say what happens when a button event has the value 2, which Linux can send repeatedly for a held key. Today each of them switches the light again. It is not known whether the controller sends them. For the waypoint buttons, REQ-WPT-03 already rules this out. A negative value, which no real button should send, would clear a pending press, against REQ-STA-03. | Low | Open |
 
 ## Operation and recovery
 
@@ -79,3 +80,4 @@ These points come from the robustness review of 2027-01-01. "Observed" means see
 | LOP-40 | Add metrics for releases, lead time and reviews to the dashboard. | Low | Open |
 | LOP-26 | The automatic review cannot read replies to its comments and may repeat points that were already answered. | Low | Open |
 | LOP-27 | ADR 0002 reconstructs why VIDX uses two processes. Sebastian has to confirm it. | Low | Open |
+| LOP-53 | Whether the tests notice a wrong limit was measured once by hand, by putting small faults into the code. Decide whether a tool shall do this regularly, for example `mutmut` once a week. | Low | Open |

@@ -74,6 +74,8 @@ sequenceDiagram
 
 ## Seams for tests
 
+[testing.md](testing.md) describes which cases a test needs. This table shows where a test can take hold.
+
 | Seam | Unit | SIL |
 | --- | --- | --- |
 | Controller | Call `EvdevSource.translate` | Replacement `evdev` module that plays events |
