@@ -23,7 +23,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 | LOP-05 | The test for REQ-STP-07 is silent for only 3 s. The review of the implementation has to check that there is no inactivity timeout. | Low | Done in #12 |
 | LOP-29 | Lamp test of the safe stop by Sebastian on the real hardware. | High | Open |
 | LOP-06 | Automatic reconnection after a controller loss needs its own spec. | Medium | Open |
-| LOP-07 | It is not known how long Linux takes to report a wireless controller that is out of range or has an empty battery. Until then the lamp can keep moving, and the safe stop does not cover this time. Measure it on the real controller. | High | Open |
+| LOP-07 | It is not known how long Linux takes to report a wireless controller that is out of range or has an empty battery. Until then the lamp can keep moving, and the safe stop does not cover this time. Measure it on the real controller. Until then, the waypoints planned in [004-waypoints.md](../specs/004-waypoints.md) may be used only with a USB cable. | High | Open |
 
 ## Behaviour of VIDX
 
