@@ -121,7 +121,7 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 
 | Id | Requirement | Level |
 | --- | --- | --- |
-| REQ-WPT-60 | The repository shall contain a manual, linked from the README, that explains step by step how to program waypoints and how to drive along them. For each step it shall give the buttons to press in order, how long to hold them, and the message VIDX prints. | Unit |
+| REQ-WPT-60 | The repository shall contain a manual, linked from the README, that explains step by step how to program waypoints and how to drive along them. For each step it shall give the buttons to press in order, how long to hold them, and the message VIDX prints. Before the first step, it shall say to use a controller on a USB cable until LOP-07 is measured, and to keep a way to cut the power of the lamp within reach. | Unit |
 | REQ-WPT-61 | The manual shall contain at least these examples with their complete button sequence: record and save a route of three waypoints, clear a draft and record it again, discard a draft, and drive to the start and along the route in both directions. | Unit |
 | REQ-WPT-62 | Each button sequence in these examples shall lead to the result that the manual describes. | SIL |
 
@@ -134,7 +134,7 @@ The manual is written together with the implementation. This example shows the s
 | 3 | Move the lamp to the second position, press East | 2 waypoints |
 | 4 | Move the lamp to the third position, press East | 3 waypoints |
 | 5 | Press West | Route saved, Manual |
-| 6 | Which mode follows after saving or discarding a draft? | Manual, because South only ends waypoint mode, and North and West enter it again directly. | REQ-WPP-05, REQ-WPP-08 |
+| 6 | Hold North for 0.5 s | Start selected, the lamp stands still |
 | 7 | Leave the stick in the centre, press East | The lamp moves slowly to the start |
 | 8 | Wait 1 s after it has arrived, then push the stick up | The lamp moves along the route towards the end |
 | 9 | Press South | Manual. The stick moves the lamp again once it has been centred |
