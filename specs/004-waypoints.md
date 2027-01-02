@@ -71,6 +71,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPP-08 | In Programming, South and right shoulder both held at the same time for 1 s shall discard the draft and enter Manual. The lamp shall hold, and the saved route does not change. | SIL |
 | REQ-WPP-09 | In Programming, South alone shall have no effect except a message that the draft has to be saved or discarded first. | Unit |
 | REQ-WPP-10 | While VIDX saves, the time between two DMX transmissions shall stay below 0.3 s, even if the storage takes 2 s. | SIL |
+| REQ-WPP-12 | When a save has neither succeeded nor failed after 10 s, VIDX shall print a message that the storage does not respond. REQ-WPP-11 continues to apply. | SIL |
 
 ## Approach and playback
 
