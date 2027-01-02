@@ -177,19 +177,23 @@ def test_stick_has_to_be_centred_again_after_a_long_outage(start_vidx):
 
 @not_implemented
 @pytest.mark.req("REQ-OUT-02")
-@pytest.mark.parametrize("events, moves", [
-    # centred and deflected again during the outage, from about 1 s to 3.1 s after the start
+@pytest.mark.parametrize("axis, deflected_after, moves", [
+    # Centred and deflected again during the outage, which lasts from about 1 s to 3.1 s after the start
     # (just over the limit of 2 s)
-    ((pan(CENTRE, after=2.0), pan(157, after=0.3)), False),
-    # at rest when the output returns, deflected only afterwards
-    ((pan(CENTRE, after=2.0), pan(157, after=3.0)), True),
-], ids=["during the outage", "at rest afterwards"])
-def test_only_the_stick_position_after_a_long_outage_counts(start_vidx, events, moves):
+    (pan, 0.3, False),
+    (tilt, 0.3, False),
+    (zoom, 0.3, False),
+    # At rest when the output returns, deflected only afterwards
+    (pan, 3.0, True),
+], ids=["pan during the outage", "tilt during the outage", "zoom during the outage", "at rest afterwards"])
+def test_only_the_stick_position_after_a_long_outage_counts(start_vidx, axis, deflected_after, moves):
     vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 2.1),
-                      events=[*CENTRED, pan(157), *events])
-    _, after = around_outage(vidx, 5.5)
+                      events=[*CENTRED, axis(157), axis(CENTRE, after=2.0), axis(157, after=deflected_after)])
+    before, after = around_outage(vidx, 5.5)
     assert len(after) >= 10
-    assert (after[-1].pan > after[0].pan) == moves
+    values = [getattr(f, axis.__name__) for f in before + after]
+    assert values[0] != values[len(before) - 1]  # the axis worked before the outage
+    assert (values[-1] != values[len(before)]) == moves
 
 
 @not_implemented
