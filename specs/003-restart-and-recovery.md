@@ -12,7 +12,7 @@ The lamp must not start moving by itself when that happens. Sebastian decided on
 
 - **Centred**: the values of pan and tilt are both known and both in the dead zone (REQ-MOV-01) at the same time. An axis value that VIDX has never received is not centred. A short moment is enough, also between two cycles and also when the stick only passes through the centre.
 - **Hold**: pan, tilt and zoom keep their values, whatever the controller sends.
-- **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter. If VIDX waited as in REQ-SYS-04 before the failed transmission, it begins with the attempt at that transmission, because nothing was to be sent during the wait.
+- **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter. If VIDX waited as in REQ-SYS-04 before the failed transmission, it begins with the attempt at that transmission, because nothing was to be sent during the wait. Once the control loop has begun, every time of more than 2 s between two successful transmissions is an interruption too, whatever the cause, for example a DMX process that stands still elsewhere.
 
 Precedence over the other specs:
 
@@ -38,7 +38,7 @@ These apply to every start, because VIDX cannot tell a restart by systemd from a
 | --- | --- | --- |
 | REQ-OUT-01 | When a transmission or opening the adapter fails, VIDX shall open the adapter and send again at the latest 0.5 s after the failed attempt, until it succeeds or REQ-OUT-03 applies. Pan, tilt, zoom and light shall continue from the values they had. | SIL |
 | REQ-OUT-02 | After an interruption of more than 2 s, REQ-RST-01 and REQ-RST-02 shall apply again, with the values that pan, tilt and zoom had before the interruption. Only the axis values from the end of the interruption onwards count, so a stick at rest at that moment is centred at once. | SIL |
-| REQ-OUT-03 | When an interruption has lasted 5 s, VIDX shall end with an exit code other than 0 and 2, at the latest 7 s after the interruption began. This includes an adapter missing at start and a transmission that never returns. Once the control loop has begun, the same shall apply when no transmission has succeeded for 5 s for any other reason, such as a DMX process that hangs elsewhere. | SIL |
+| REQ-OUT-03 | When an interruption has lasted 5 s, VIDX shall end with an exit code other than 0 and 2, at the latest 7 s after the interruption began. This includes an adapter missing at start and a transmission that never returns. It also includes a DMX process that hangs elsewhere after the control loop has begun. | SIL |
 | REQ-OUT-04 | When the DMX process ends for any other reason, including being killed, VIDX shall end with an exit code other than 0 and 2 within 2 s. This also applies after controller loss. | SIL |
 | REQ-OUT-05 | When VIDX ends because of REQ-OUT-03 or REQ-OUT-04, none of its processes shall keep running. | SIL |
 | REQ-OUT-06 | When the controller was lost at least 0.3 s before the end of an interruption, the first transmission after it shall already have the light off, and pan, tilt and zoom shall keep the values they had before the interruption. | SIL |
@@ -55,8 +55,8 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 
 | Event | The line contains |
 | --- | --- |
-| An interruption begins | `DMX output interrupted` |
-| An interruption ends | `DMX output restored` |
+| An interruption begins with a failed transmission | `DMX output interrupted` |
+| Such an interruption ends | `DMX output restored` |
 | The stick is not centred after a start or an interruption, so a hold begins | `Waiting for the stick to be centred` |
 | The stick was centred, and the hold of pan and tilt ends | `Movement enabled` |
 | VIDX ends because of REQ-OUT-03 or REQ-OUT-04 | `Ending:` and the reason |
@@ -65,7 +65,7 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 
 - **Adapter unplugged for a few seconds:** VIDX continues by itself. After more than 2 s, the stick has to be centred before the lamp moves again.
 - **Adapter unplugged for longer:** VIDX keeps restarting about every 10 s until the adapter is back. Then the lamp is dark, and the light has to be switched on again.
-- **VIDX crashes while the adapter still works:** the lamp keeps the last frame, possibly with the light on, until the restart switches it off. That takes up to about 7 s plus the start. If VIDX was started by hand, without systemd, nothing switches the light off.
+- **VIDX crashes while the adapter still works:** the lamp keeps the last frame, possibly with the light on, until the restart switches it off. That takes up to about 7 s plus the start, or up to about 12 s plus the start if VIDX hangs instead of crashing. If VIDX was started by hand, without systemd, nothing switches the light off.
 - **After every restart the lamp moves to its start position by itself**, with the light off. This is the startup frame (REQ-SYS-03, LOP-19), and centring does not prevent it.
 
 ## Failure cases
