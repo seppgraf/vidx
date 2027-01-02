@@ -1,3 +1,4 @@
+from tools import trace
 from tools.trace import read_planned, read_requirements, read_tests
 
 
@@ -23,3 +24,14 @@ def test_only_specs_with_status_planned_are_planned(tmp_path):
     (tmp_path / "a.md").write_text("Status: Planned, not implemented.\n\n| REQ-NEW-01 | Flies. | Unit |\n")
     (tmp_path / "b.md").write_text("Status: approved, not Planned\n\n| REQ-MOV-01 | Moves. | Unit |\n")
     assert read_planned(tmp_path) == {"REQ-NEW-01"}
+
+
+def test_strict_demands_a_new_status_once_a_planned_requirement_has_a_test(tmp_path, monkeypatch, capsys):
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "specs" / "a.md").write_text("Status: Planned\n\n| REQ-NEW-01 | Flies. | Unit |\n")
+    monkeypatch.setattr(trace, "ROOT", tmp_path)
+    monkeypatch.setattr("sys.argv", ["trace.py", "--strict"])
+    assert trace.main() == 0
+    (tmp_path / "test_x.py").write_text('@pytest.mark.req("REQ-NEW-01")\ndef test_a(): pass\n')
+    assert trace.main() == 1
+    assert "REQ-NEW-01 has a test, but its spec still has the status Planned" in capsys.readouterr().err

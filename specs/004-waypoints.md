@@ -14,7 +14,7 @@ There is one route. Curves, timed playback and changing the order of single wayp
 - **Route**: two or more waypoints in order, joined by straight lines. The first is the **start**, the last is the **end**.
 - **Saved route**: the route VIDX uses for movement. **Draft**: the waypoints recorded since programming was entered.
 - **Step**: one unit of a 16-bit position. The length of a line is `√(Δpan² + Δtilt²)` in steps.
-- **Centred**: the controller has reported pan and tilt, and both axis values are in the dead zone of REQ-MOV-01 at the same moment. A short moment is enough, also between two cycles. 003 uses the same definition.
+- **Centred**: the controller has reported pan and tilt, and both axis values are in the dead zone of REQ-MOV-01 at the same moment. Where a requirement says that the stick has been centred once, a short moment is enough, also between two cycles. 003 uses the same definition.
 - **Hold**: pan and tilt keep the last commanded position.
 - **Deflection**, **cycle** and **position**: as in [001-baseline.md](001-baseline.md).
 
@@ -46,11 +46,12 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-07 | In Ready, Selected, Approach and Playback, South shall enter Manual, and the lamp shall hold. | SIL |
 | REQ-WPT-08 | In Ready, Selected, Approach and Playback, holding right shoulder for 1 s without a break shall enter Programming with an empty draft, and the lamp shall hold. A shorter press shall have no effect. | SIL |
 | REQ-WPT-09 | One hold of right shoulder shall act only once, however long it lasts. | Unit |
-| REQ-WPT-10 | After a change to Manual or Programming, the left stick shall have no effect until it has been centred once. Manual movement then continues from the held position. | SIL |
+| REQ-WPT-10 | After every start, and after a change to Manual or Programming, the left stick shall have no effect until it has been centred once. Manual movement then continues from the held position. | SIL |
 | REQ-WPT-11 | In Programming, the left stick shall move the lamp as specified by REQ-MOV-01 to REQ-MOV-09. | SIL |
 | REQ-WPT-12 | Zoom and light shall follow REQ-ZOM-01 to REQ-ZOM-06 and REQ-LGT-02 in every mode. REQ-RST-02 in 003 applies to zoom after a start. | SIL |
 | REQ-WPT-13 | A button without a function in the current mode shall have no effect. | Unit |
 | REQ-WPT-14 | After the startup frame, VIDX shall begin the control loop as soon as the controller has reported both pan and tilt, also when a value is 0. This replaces REQ-SYS-04. | SIL |
+| REQ-WPT-15 | In Ready and Selected, the lamp shall hold, whatever the left stick does. | SIL |
 
 ## Programming
 
@@ -60,7 +61,8 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPP-02 | VIDX shall reject a waypoint equal to the previous one in the draft, and keep the draft unchanged. | Unit |
 | REQ-WPP-03 | In Programming, a second press of North within 5 s of the first shall empty the draft. VIDX stays in Programming, and the saved route does not change. | Unit |
 | REQ-WPP-04 | The first press of North shall only request confirmation. The request shall expire after 5 s, and when East, West or right shoulder is pressed. | Unit |
-| REQ-WPP-05 | In Programming, West shall save a draft with at least two waypoints. After a successful save, the draft becomes the saved route, and VIDX enters Ready. | SIL |
+| REQ-WPP-05 | In Programming, West shall save a draft with at least two waypoints, as it is at the moment of the press. After a successful save, exactly these waypoints become the saved route, and VIDX enters Ready. | SIL |
+| REQ-WPP-11 | From this press until the save has succeeded or failed, the lamp shall hold, and VIDX shall ignore the five buttons of REQ-WPT-01, including a hold of right shoulder that began in this time. After a failed save, the left stick shall have no effect until it has been centred once. | SIL |
 | REQ-WPP-06 | VIDX shall reject saving a draft with fewer than two waypoints, and stay in Programming with the draft unchanged. | Unit |
 | REQ-WPP-07 | When saving fails, VIDX shall stay in Programming with the draft unchanged. The saved route and its file shall keep their previous content. | SIL |
 | REQ-WPP-08 | In Programming, holding right shoulder for 1 s without a break shall discard the draft and enter Ready. The lamp shall hold, and the saved route does not change. | SIL |
@@ -73,11 +75,11 @@ This table is an overview. The requirements below it are binding.
 | --- | --- | --- |
 | REQ-WPT-20 | In Ready, Selected, Approach and Playback, North shall select the start and West the end. VIDX enters Selected, and the lamp shall hold. | SIL |
 | REQ-WPT-21 | Without a saved route, VIDX shall reject the selection and enter or stay in Ready. | Unit |
-| REQ-WPT-22 | In Selected, East shall begin the approach only if the stick is centred. Otherwise VIDX shall stay in Selected, and the lamp shall hold. | SIL |
+| REQ-WPT-22 | In Selected, East shall begin the approach only if the axis values reported last before the press are centred. Otherwise VIDX shall stay in Selected, and the lamp shall hold. | SIL |
 | REQ-WPT-23 | In Approach, the lamp shall move in a straight line from the held position to the selected endpoint, at the approach speed. | SIL |
 | REQ-WPT-24 | In Approach, East shall stop the movement and enter Ready. | SIL |
-| REQ-WPT-25 | In Approach, a stick that is no longer centred shall stop the movement and enter Ready. | SIL |
-| REQ-WPT-26 | When the commanded position equals the selected endpoint, VIDX shall enter Playback at this end of the route. | SIL |
+| REQ-WPT-25 | In Approach, every reported pan or tilt axis value outside the dead zone shall stop the movement and enter Ready, also when the stick is back in the dead zone before the next cycle. | SIL |
+| REQ-WPT-26 | In Approach, when the commanded position equals the selected endpoint, VIDX shall enter Playback at this end of the route. | SIL |
 | REQ-WPT-27 | After entering Playback, the lamp shall hold until the stick has been centred once. | SIL |
 | REQ-WPT-28 | In Playback, a tilt axis value below `DEAD_ZONE_MIN` (stick up) shall move the lamp along the route towards the end, and a value above `DEAD_ZONE_MAX` (stick down) towards the start. | SIL |
 | REQ-WPT-29 | In Playback, the speed shall be the playback speed times the deflection of the tilt axis, divided by the largest possible deflection in that direction (117 up, 118 down). | Unit |
@@ -85,8 +87,8 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-31 | In Playback, the pan axis value shall have no effect after the stick has been centred as in REQ-WPT-27 or REQ-WPT-34. | SIL |
 | REQ-WPT-32 | Every position commanded in Approach or Playback shall differ from a point on the planned line or route by less than 1 step in pan and in tilt. | Unit |
 | REQ-WPT-33 | In Playback, the lamp shall stop at the start and at the end, and leave them again when the stick points the other way. | SIL |
-| REQ-WPT-34 | When more than 0.3 s have passed since the previous cycle, the lamp shall not move in this cycle. Approach shall change to Ready. Playback shall hold until the stick has been centred once. | Unit |
-| REQ-WPT-35 | Presses of the five buttons made during a cycle as in REQ-WPT-34 shall be ignored. | Unit |
+| REQ-WPT-34 | In Approach and Playback, when more than 0.3 s have passed since the previous cycle, the lamp shall not move in this cycle. Approach shall change to Ready. Playback shall hold until the stick has been centred once. | Unit |
+| REQ-WPT-35 | Presses of the five buttons made between two cycles that are more than 0.3 s apart shall be ignored in every mode. | Unit |
 | REQ-WPT-36 | In Approach and Playback, the distance covered shall be the speed times the time since the previous cycle. Steps smaller than 1 shall add up. | Unit |
 
 ## Settings
@@ -124,17 +126,18 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 ## Failure cases
 
 - **Controller lost:** the safe stop in [002-safe-stop.md](002-safe-stop.md) applies in every mode and takes precedence over this spec. The lamp holds within 0.3 s, and the light goes off. An unsaved draft is lost with the restart that follows.
-- **Restart:** REQ-WPT-05 applies, so the lamp follows the route again only after South, an endpoint and a confirmation. In Manual, the stick moves the lamp only after it has been centred once, as Sebastian decided for LOP-34. REQ-RST-01 in the spec for restart and recovery (003, written in parallel) defines this for every start.
+- **Restart:** REQ-WPT-05 applies, so the lamp follows the route again only after South, an endpoint and a confirmation. In Manual, the stick moves the lamp only after it has been centred once, as Sebastian decided for LOP-34. REQ-WPT-10 includes this. REQ-RST-01 in the spec for restart and recovery (003, written in parallel) defines it for VIDX without waypoints.
 - **DMX adapter lost:** VIDX can no longer reach the lamp (DEV-02, LOP-32). This spec does not change that.
 - **Control loop delayed:** REQ-WPT-34. After a DMX interruption of more than 1 s, REQ-OUT-02 in 003 applies as well. A loop that hangs completely cannot stop the lamp itself (LOP-33).
 - **Lost controller events:** if Linux drops the release of the stick, the lamp keeps moving along the route until the next event, at the latest to its end (LOP-35).
 
 ## Changes to existing specs
 
-- REQ-WPT-14 replaces REQ-SYS-04 and settles DEV-04 and the first part of LOP-14. The implementation removes REQ-SYS-04 from 001.
+- REQ-WPT-14 replaces REQ-SYS-04 and settles DEV-04 and the first part of LOP-14. The implementation removes REQ-SYS-04 from 001 and updates DEV-12 and the failure cases of 002, which refer to it.
 - In Ready, Selected, Approach and Playback, this spec takes precedence over the pan and tilt requirements REQ-MOV-04 to REQ-MOV-08. In Manual, 001 applies, with REQ-WPT-10 as the only addition.
 - `action_1` to `action_4` and `effect_toggle` get a function, which settles a part of DEV-10 and LOP-17.
-- The shared state keeps only the current level of the action buttons. REQ-WPT-02 needs a different way to pass presses between the processes, so the architecture step has to come before the code.
+- The shared state keeps only the current level of the action buttons. REQ-WPT-02 needs a different way to pass presses between the processes, and REQ-WPT-25 one to pass short deflections, so the architecture step has to come before the code.
+- Right shoulder is `effect_toggle`, which today stays pending until it is consumed and does not report its release. The 1 s hold needs the release, so REQ-STA-03 and its test will no longer apply to `effect_toggle`.
 
 ## Limits
 

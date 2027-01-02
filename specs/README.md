@@ -10,7 +10,7 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 - Every requirement names the lowest test level that can prove it: Unit, SIL, HIL or Lamp.
 - Known weaknesses get a `DEV-<two digits>` id. They describe what happens today, not what is wanted.
 - Merging a pull request with a spec approves the spec. Every spec on `main` is therefore approved.
-- A spec that is approved but not implemented has a status line that starts with `Status: Planned`. Its requirements need no test yet. The pull request that implements it changes the status.
+- A spec that is approved but not implemented has a status line that starts with `Status: Planned`. Its requirements need no test yet. The pull request that implements it changes the status, and CI fails if it does not.
 
 `uv run python tools/trace.py` shows which requirement has a test. Mark a test with a requirement only if the test covers all of it.
 

@@ -2,7 +2,8 @@
 
 Prints a Markdown report. Fails on duplicate requirements and unknown ids;
 with --strict also when a requirement has no test. Requirements in a spec with
-"Status: Planned" are not implemented yet, so they need no test.
+"Status: Planned" are not implemented yet, so they need no test. As soon as one of
+them has a test, --strict demands that the status is changed.
 """
 
 import argparse
@@ -59,10 +60,12 @@ def main() -> int:
     tests = read_tests(ROOT)
     errors += [f"{req} is used by {', '.join(tests[req])} but not defined in specs/"
                for req in sorted(tests.keys() - requirements.keys())]
-    planned = read_planned(ROOT / "specs") - tests.keys()
+    planned = read_planned(ROOT / "specs")
     missing = [req for req in requirements if req not in tests and req not in planned]
     if args.strict:
         errors += [f"{req} has no test" for req in missing]
+        errors += [f"{req} has a test, but its spec still has the status Planned"
+                   for req in sorted(planned & tests.keys())]
 
     print("## Requirement coverage\n")
     due = len(requirements) - len(planned)
