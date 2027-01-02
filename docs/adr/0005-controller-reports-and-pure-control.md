@@ -47,7 +47,7 @@ Where the route is saved:
 - The requirements REQ-STA-01 to REQ-STA-05 stay valid, apart from the change to REQ-STA-03 that 004 already names. Their tests move to the new interface.
 - The state machine can be tested without waiting, because tests pass the time in.
 - The pipe is limited. With 64 KiB it held 2720 records of 20 bytes, about 11 s of constant change at 250 reports per second. If it is full, the input process waits, Linux drops events and reports that, and the next record says so. Until the loop reads again, a controller loss can also go unnoticed. VIDX ends after 5 s without a transmission anyway (REQ-OUT-03).
-- Lost events (LOP-35) become visible to the control. What the lamp does then is the new requirement REQ-WPT-17, proposed together with this record.
+- Lost events (LOP-35) become visible to the control. What the lamp does then is defined in the new requirements REQ-WPT-17 and REQ-WPT-18, proposed together with this record: a few losses are not visible, repeated ones stop the lamp.
 - The times come from the kernel, so a press keeps its real time even if the input process reads it late. By default these time stamps follow the system time and can jump. The input process therefore first switches the device to the monotonic clock (`EVIOCSCLOCKID`). The simulated controller for the SIL tests has to support this.
 - If the storage hangs while VIDX has to end, the saving process can remain. 004 names this as an exception to REQ-OUT-05, to be approved together with this record.
 

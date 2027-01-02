@@ -54,8 +54,9 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-13 | A button without a function in the current mode shall have no effect. | Unit |
 | REQ-WPT-14 | After the startup frame, VIDX shall begin the control loop as soon as the values of pan and tilt are both known, also when a value is 0. With REQ-RST-04 in 003, they are known at start without an event. This replaces REQ-SYS-04. | SIL |
 | REQ-WPT-15 | In Ready and Selected, the lamp shall hold, whatever the left stick does. | SIL |
-| REQ-WPT-37 | Whenever this spec says that the lamp shall hold or stop, in any mode, the commanded pan and tilt position shall be constant from 0.3 s after the cause at the latest, until this spec allows movement again. The cause is the button press, the reported axis value, the report of lost events, or the moment at which a button has been held for the required time. | SIL |
-| REQ-WPT-17 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX shall continue with the current values of all axes and buttons. In every mode, pan and tilt shall hold until the stick has been centred once from then on, and Approach shall change to Ready. Any of the five buttons held at that moment shall have no effect until it is pressed again. | SIL |
+| REQ-WPT-37 | Whenever this spec says that the lamp shall hold or stop, in any mode, the commanded pan and tilt position shall be constant from 0.3 s after the cause at the latest, until this spec allows movement again. The cause is the button press, the reported axis value, the third report of lost events as in REQ-WPT-18, or the moment at which a button has been held for the required time. | SIL |
+| REQ-WPT-17 | When Linux reports lost controller events (`SYN_DROPPED`), VIDX shall read the current values of all axes and buttons at once and continue with them. The loss itself shall not stop the lamp, switch the light, change the mode or require the stick to be centred. A button that is newly held then counts as pressed at that moment, and the time for which a button has been held starts again. | SIL |
+| REQ-WPT-18 | When Linux reports lost controller events for the third time within 1 s, pan, tilt and zoom shall hold, the light shall go off, and Approach shall change to Ready. This takes precedence over REQ-WPT-12. It ends when no further loss has been reported for 1 s. From then on, pan and tilt shall hold until the stick has been centred once, and zoom until its axis has been centred once. The light shall stay off until `light_toggle` is pressed. Presses of any button made before this end shall have no effect, also when the button is still held afterwards. | SIL |
 
 ## Programming
 
@@ -146,7 +147,7 @@ The manual is written together with the implementation. This example shows the s
 
 | Id | Requirement | Level |
 | --- | --- | --- |
-| REQ-WPT-50 | VIDX shall write one line to standard output for each of these events: a change of mode, a recorded waypoint with the new number of waypoints, a request to clear, a cleared draft, a selected endpoint, a saved or loaded route with its number of waypoints, lost controller events, and every rejected action or error with its reason. | SIL |
+| REQ-WPT-50 | VIDX shall write one line to standard output for each of these events: a change of mode, a recorded waypoint with the new number of waypoints, a request to clear, a cleared draft, a selected endpoint, a saved or loaded route with its number of waypoints, lost controller events (at most one line per second), the beginning and the end of a stop as in REQ-WPT-18, and every rejected action or error with its reason. | SIL |
 | REQ-WPT-51 | Each line shall be written within 0.3 s of the event, also when the output goes to a file or to the systemd journal. | SIL |
 
 ## Failure cases
@@ -157,12 +158,13 @@ The manual is written together with the implementation. This example shows the s
 - **DMX adapter lost:** VIDX can no longer reach the lamp (DEV-02, LOP-32). This spec does not change that.
 - **Storage hangs while VIDX has to end:** Linux cannot end a process that waits for a storage device which does not respond. If the DMX output fails during such a save, VIDX still ends in time (REQ-OUT-03, REQ-OUT-04), but the process that saves can remain until the storage responds. This is the only exception to REQ-OUT-05. That process has no access to the controller or the adapter. systemd can wait several minutes for it before it starts VIDX again, and until then the lamp keeps the last frame, possibly with the light on.
 - **Control loop delayed or DMX output interrupted:** REQ-WPT-34 and REQ-WPT-35. An approach does not continue by itself afterwards. After a longer DMX interruption, REQ-OUT-02 in 003 applies as well. A loop that hangs completely cannot stop the lamp itself (LOP-33).
-- **Lost controller events:** if Linux drops events, a release of the stick or a press that should cancel an approach can be missing. REQ-WPT-17 therefore stops the lamp as soon as Linux reports the loss. Until then, the lamp keeps moving.
+- **Lost controller events:** a few lost events in normal operation are not visible at the lamp, because VIDX continues with the current values (REQ-WPT-17). What happened in between is unknown: a short press, or a short deflection that should cancel an approach, can be missing and has to be repeated. A stick that is still deflected cancels the approach as usual (REQ-WPT-25). If the losses repeat, the controller can no longer be trusted, and the lamp stops and goes dark (REQ-WPT-18). If the current values cannot be read, the input process ends, which counts as a controller loss (002).
 
 ## Changes to existing specs
 
 - REQ-WPT-14 replaces REQ-SYS-04 and settles DEV-04 and the first part of LOP-14. The implementation removes REQ-SYS-04 from 001 and updates DEV-12 as well as the failure cases of 002 and the text of 003, which refer to it.
 - In waypoint mode, this spec takes precedence over REQ-MOV-01 and REQ-MOV-04 to REQ-MOV-08. In Manual and Programming, 001 applies, except while this spec or 003 requires the lamp to hold.
+- REQ-OUT-05 in 003 gets one exception: the process that saves can remain while the storage does not respond (see Failure cases). The implementation adds a reference to it in 003.
 - REQ-STP-07 in 002 says that a stick held still keeps moving the lamp. This does not apply while this spec requires the lamp to hold. The rest of 002 is not affected.
 - `action_1` to `action_4` and `effect_toggle` get a function, which settles a part of DEV-10 and LOP-17.
 - The shared state keeps only the current level of the action buttons. REQ-WPT-02 needs a different way to pass presses between the processes, and REQ-WPT-25 one to pass short deflections, so the architecture step has to come before the code.
@@ -197,7 +199,7 @@ Sebastian confirms these by merging, or changes them in the pull request. The fi
 | 7 | Does programming start with the saved route or empty? | Empty. Adding to a saved route is not possible. | REQ-WPT-08 |
 | 8 | Is the light also switched off when the controller is lost on a route? | Yes, as decided for the safe stop. | 002 |
 | 9 | Which default speeds and limits? | 1700 and 3400 steps per second, at most 6900. To be checked in the lamp test. | REQ-WPT-40 to REQ-WPT-42 |
-| 10 | What does the lamp do when Linux has lost controller events? (Added with [ADR 0005](../docs/adr/0005-controller-reports-and-pure-control.md)) | It stops until the stick has been centred once, and an approach is canceled. | REQ-WPT-17 |
+| 10 | What does the lamp do when Linux has lost controller events? (Added with [ADR 0005](../docs/adr/0005-controller-reports-and-pure-control.md), changed after Sebastian's comment of 2027-01-02) | Nothing visible after the first two losses. At the third within 1 s, it stops and the light goes off. | REQ-WPT-17, REQ-WPT-18 |
 | 11 | What if the storage hangs at the moment VIDX has to end? (Added with ADR 0005) | VIDX ends without waiting for the process that saves. The restart can then take several minutes. | Failure cases |
 
 ## Decisions

@@ -99,8 +99,8 @@ Not implemented yet. This is the design for `specs/004-waypoints.md`, decided in
 
 | Interface | Contract |
 | --- | --- |
-| `ControllerLink.update(changes, events_lost=False)` | Input process. Takes all changes of one report and sends one `ControllerReport` if a value changed or events were lost. Limits values as in REQ-STA-01 |
-| `ControllerLink.read()` | DMX process. Returns all waiting reports in order, and never waits |
+| `ControllerLink.update(changes, at, events_lost=False)` | Input process. Takes all changes of one report with its time and sends one `ControllerReport` if a value changed or events were lost. Limits values as in REQ-STA-01. For values read at start or after lost events, `at` is the time of reading |
+| `ControllerLink.read()` | DMX process. Returns all waiting reports in order, and never waits. After the input process has ended, it returns the remaining reports and then an empty list, and never raises an error because of that (needs a unit test) |
 | `LampControl.begin(reports, now)` | Called until it returns `True`: pan and tilt are known, and the control loop begins. The five buttons of REQ-WPT-01 have to be pressed again if they are held then. Presses of the light button until then are kept as one press (REQ-LGT-02) |
 | `LampControl.step(reports, now)` | One cycle. Returns the `MovingHeadState` to send |
 | `LampControl.sent(at)` | Called after each successful transmission with its time. Returns the messages to print and, if there is one, the draft to save. Handles a late transmission, see below |
@@ -146,12 +146,16 @@ Rules inside `step`:
 
 **Late transmission.** When `sent(at)` comes more than 0.3 s after the previous one, it does not matter when the delay began. `LampControl` then:
 
-1. goes back to the mode, draft and hold times from before the cycle, and handles the reports of this cycle again without their presses. Position, zoom and light keep their values.
+1. goes back to the mode, draft and hold times from before the cycle, and handles the reports of this cycle again without the presses made after the previous transmission. Position, zoom and light keep their values.
 2. changes Approach to Ready, and holds Playback until the stick has been centred (REQ-WPT-34).
 3. remembers `at`. Presses of the five buttons up to this time are ignored, also in reports that are read only in later cycles (REQ-WPT-35).
 4. after more than 2 s, also starts both holds of REQ-OUT-02.
 
 For every hold that starts here, centring counts only from the values valid at `at`. Older reports that are still waiting only update the values. A stick that was centred during the interruption and is deflected at its end therefore does not move the lamp.
+
+The wait in `begin` is not a delay, as with `DmxOutput.nothing_to_send()`: the time counts from the moment `begin` returns `True`. A late startup frame does count (REQ-OUT-02).
+
+**Lost events.** `EvdevSource` reads the current values after `SYN_DROPPED` and passes them on with `events_lost`. `LampControl` keeps the times of these reports and decides between REQ-WPT-17 and REQ-WPT-18. Switching the clock of the device at start can itself cause a `SYN_DROPPED`, so `EvdevSource` does this before it reads the first values, and does not report it as a loss.
 
 `controller_lost` is checked again for every attempt to send, as in 003 (REQ-OUT-06).
 
@@ -173,7 +177,7 @@ The main process starts the saving process before the others and then closes its
 
 1. 003 is merged.
 2. One pull request replaces `SharedState` with `ControllerLink` and moves movement and holds into `control.py`. Behaviour stays the same, and the existing SIL tests show it. `begin` therefore still waits as in REQ-SYS-04.
-3. One pull request adds waypoints, route file, REQ-WPT-17 and the operating manual, and replaces REQ-SYS-04 with REQ-WPT-14.
+3. One pull request adds waypoints, route file, REQ-WPT-17, REQ-WPT-18 and the operating manual, and replaces REQ-SYS-04 with REQ-WPT-14.
 
 Both need a lamp test by Sebastian.
 
