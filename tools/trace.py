@@ -1,7 +1,9 @@
 """Match requirement ids in specs/ with the tests that claim to verify them.
 
 Prints a Markdown report. Fails on duplicate requirements and unknown ids;
-with --strict also when a requirement has no test.
+with --strict also when a requirement has no test. Requirements in a spec with
+"Status: Planned" are not implemented yet, so they need no test. As soon as one of
+them has a test, --strict demands that the status is changed.
 """
 
 import argparse
@@ -13,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFINITION = re.compile(r"^\| (REQ-[A-Z]+-\d{2}) \| (.+?) \|", re.MULTILINE)
+PLANNED = re.compile(r"^Status: Planned\b", re.MULTILINE)
 
 
 def read_requirements(folder: Path) -> tuple[dict[str, str], list[str]]:
@@ -24,6 +27,12 @@ def read_requirements(folder: Path) -> tuple[dict[str, str], list[str]]:
                 errors.append(f"{req} is defined more than once")
             requirements[req] = text
     return requirements, errors
+
+
+def read_planned(folder: Path) -> set[str]:
+    """Ids of the requirements in specs that are not implemented yet."""
+    texts = [path.read_text(encoding="utf-8") for path in folder.glob("*.md")]
+    return {req for text in texts if PLANNED.search(text) for req, _ in DEFINITION.findall(text)}
 
 
 def read_tests(root: Path) -> dict[str, list[str]]:
@@ -51,15 +60,20 @@ def main() -> int:
     tests = read_tests(ROOT)
     errors += [f"{req} is used by {', '.join(tests[req])} but not defined in specs/"
                for req in sorted(tests.keys() - requirements.keys())]
-    missing = [req for req in requirements if req not in tests]
+    planned = read_planned(ROOT / "specs")
+    missing = [req for req in requirements if req not in tests and req not in planned]
     if args.strict:
         errors += [f"{req} has no test" for req in missing]
+        errors += [f"{req} has a test, but its spec still has the status Planned"
+                   for req in sorted(planned & tests.keys())]
 
     print("## Requirement coverage\n")
-    print(f"{len(requirements) - len(missing)} of {len(requirements)} requirements have a test.\n")
+    due = len(requirements) - len(planned)
+    print(f"{due - len(missing)} of {due} requirements have a test. {len(planned)} more are planned.\n")
     print("| Requirement | Behaviour | Tests |\n| --- | --- | --- |")
     for req, text in requirements.items():
-        names = ", ".join(f"`{name}`" for name in tests.get(req, [])) or "none"
+        names = ", ".join(f"`{name}`" for name in tests.get(req, []))
+        names = names or ("planned" if req in planned else "none")
         print(f"| {req} | {text} | {names} |")
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
