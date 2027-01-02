@@ -38,8 +38,8 @@ These apply to every start, because VIDX cannot tell a restart by systemd from a
 | --- | --- | --- |
 | REQ-OUT-01 | When a transmission or opening the adapter fails, VIDX shall open the adapter and send again at the latest 0.5 s after the failed attempt, until it succeeds or REQ-OUT-03 applies. Pan, tilt, zoom and light shall continue from the values they had. | SIL |
 | REQ-OUT-02 | After an interruption of more than 2 s, REQ-RST-01 and REQ-RST-02 shall apply again, with the values that pan, tilt and zoom had before the interruption. Only the axis values from the end of the interruption onwards count, so a stick at rest at that moment is centred at once. | SIL |
-| REQ-OUT-03 | When an interruption has lasted 5 s, VIDX shall end with an exit code other than 0, at the latest 7 s after the interruption began. This includes an adapter missing at start and a transmission that never returns. | SIL |
-| REQ-OUT-04 | When the DMX process ends for any other reason, including being killed, VIDX shall end with an exit code other than 0 within 2 s. This also applies after controller loss. | SIL |
+| REQ-OUT-03 | When an interruption has lasted 5 s, VIDX shall end with an exit code other than 0 and 2, at the latest 7 s after the interruption began. This includes an adapter missing at start and a transmission that never returns. | SIL |
+| REQ-OUT-04 | When the DMX process ends for any other reason, including being killed, VIDX shall end with an exit code other than 0 and 2 within 2 s. This also applies after controller loss. | SIL |
 | REQ-OUT-05 | When VIDX ends because of REQ-OUT-03 or REQ-OUT-04, none of its processes shall keep running. | SIL |
 | REQ-OUT-06 | When the controller was lost at least 0.3 s before the end of an interruption, the first transmission after it shall already have the light off, and pan, tilt and zoom shall keep the values they had before the interruption. | SIL |
 

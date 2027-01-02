@@ -32,7 +32,7 @@ def input_pid(vidx):
 
 
 def dmx_pid(vidx):
-    return vidx.records("adapter_open")[0]["pid"]
+    return vidx.records("adapter_opening")[0]["pid"]
 
 
 def around_outage(vidx, seconds_after):
@@ -188,21 +188,22 @@ def test_waiting_for_the_stick_is_not_part_of_an_interruption(start_vidx):
 
 @not_implemented
 @pytest.mark.req("REQ-OUT-01", "REQ-OUT-03", "REQ-OUT-05", "REQ-SRV-03")
-@pytest.mark.parametrize("failure", [{"adapter": False}, {"outage": (5, 60)}, {"hang_at": 5}],
-                         ids=["missing at start", "lost", "hanging"])
+@pytest.mark.parametrize("failure",
+                         [{"adapter": False}, {"adapter_delay": 60}, {"outage": (5, 60)}, {"hang_at": 5}],
+                         ids=["missing at start", "opening hangs", "lost", "hanging"])
 def test_program_ends_with_an_error_after_5_s_without_output(start_vidx, failure):
     vidx = start_vidx(events=CENTRED, **failure)
-    vidx.wait_for(lambda: vidx.records("controller_open") and vidx.records("adapter_open"), "start")
-    if "adapter" not in failure:
+    vidx.wait_for(lambda: vidx.records("controller_open") and vidx.records("adapter_opening"), "start")
+    if "outage" in failure or "hang_at" in failure:
         vidx.wait_for_frames(4)
     code = vidx.exit_code(timeout=8)
     ended = time.monotonic()
-    assert code not in (None, 0)
-    last = vidx.frames()[-1].time if vidx.frames() else vidx.records("adapter_open")[0]["time"]
+    assert code not in (None, 0, 2)
+    last = vidx.frames()[-1].time if vidx.frames() else vidx.records("adapter_opening")[0]["time"]
     assert 4.9 <= ended - last <= 7.1
     assert not running(input_pid(vidx)) and not running(dmx_pid(vidx))
     assert ENDING.search(vidx.output())
-    if "hang_at" not in failure:
+    if "adapter" in failure or "outage" in failure:
         attempts = [r["time"] for r in vidx.records("adapter_open")]
         assert len(attempts) >= 9
         assert max(b - a for a, b in zip(attempts[1:], attempts[2:], strict=False)) < 0.6
@@ -215,7 +216,7 @@ def test_program_ends_with_an_error_when_the_dmx_process_is_killed(start_vidx, c
     vidx = start_vidx(events=CENTRED, controller_lost=controller_lost)
     vidx.wait_for_frames(5)
     os.kill(dmx_pid(vidx), signal.SIGKILL)
-    assert vidx.exit_code(timeout=2) not in (None, 0)
+    assert vidx.exit_code(timeout=2) not in (None, 0, 2)
     assert not running(input_pid(vidx))
 
 

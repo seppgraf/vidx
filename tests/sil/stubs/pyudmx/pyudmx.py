@@ -16,18 +16,19 @@ class uDMXDevice:
 
     def open(self):
         scenario = json.loads(os.environ["VIDX_SIL"])
+        log("adapter_opening", pid=os.getpid())
         time.sleep(scenario["adapter_delay"])
         cls = uDMXDevice
         cls.first_open = cls.first_open or time.monotonic()
         if scenario["late"] and time.monotonic() < cls.first_open + scenario["late"][0]:
-            log("adapter_open", found=False, pid=os.getpid())
+            log("adapter_open", found=False)
             if scenario["late"][1] == "error":
                 raise OSError(13, "Access denied (insufficient permissions)")
             return False
         unplugged = cls.outage_end is not None and time.monotonic() < cls.outage_end
         self.Device = "simulated adapter" if scenario["adapter"] and not unplugged else None
         self.stale = False
-        log("adapter_open", found=self.Device is not None, pid=os.getpid())
+        log("adapter_open", found=self.Device is not None)
         return self.Device is not None
 
     def send_multi_value(self, channel, values):
