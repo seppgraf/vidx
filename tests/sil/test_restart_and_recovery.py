@@ -71,12 +71,12 @@ def test_axes_centred_one_after_the_other_do_not_count(start_vidx):
 
 @not_implemented
 @pytest.mark.req("REQ-RST-02")
-def test_zoom_works_while_the_deflected_stick_has_not_been_centred(start_vidx):
-    vidx = start_vidx(initial={0: 157, 1: CENTRE, 4: 157}, events=[pan(157), tilt(CENTRE), zoom(157)])
-    frames = vidx.wait_for_frames(12)[1:]
-    assert {(f.pan, f.tilt) for f in frames} == {(START, START)}
-    values = [f.zoom for f in frames[1:]]
-    assert {b - a for a, b in zip(values, values[1:], strict=False)} == {4}
+def test_deflected_zoom_axis_changes_nothing_until_it_was_centred(start_vidx):
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: 157},
+                      events=[zoom(157), pan(CENTRE), tilt(CENTRE), zoom(CENTRE, after=1.0), zoom(157)])
+    frames = vidx.wait_for_frames(20)
+    assert {f.zoom for f in frames[1:8]} == {0}
+    assert frames[-1].zoom > 0
 
 
 @pytest.mark.req("REQ-RST-03")
@@ -126,20 +126,20 @@ def test_short_outage_does_not_end_a_hold(start_vidx):
 
 
 @not_implemented
-@pytest.mark.req("REQ-OUT-02", "REQ-RST-02", "REQ-RST-03")
+@pytest.mark.req("REQ-OUT-02", "REQ-RST-03")
 def test_stick_has_to_be_centred_again_after_a_long_outage(start_vidx):
     # The outage lasts from about 1 s to 4 s after the start, and the stick is centred at about 6 s.
     vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 3.0),
                       events=[*CENTRED, pan(157), zoom(157), light_button(1, after=4.7), light_button(0),
-                              pan(CENTRE, after=1.6), pan(157)])
+                              pan(CENTRE, after=1.6), zoom(CENTRE), pan(157), zoom(157)])
     before, after = around_outage(vidx, 6.5)
     assert after
     held = [f for f in after if f.time < after[0].time + 1.5]
-    assert len({(f.pan, f.tilt) for f in held}) == 1
+    assert len({(f.pan, f.tilt, f.zoom) for f in held}) == 1
     assert 0 <= held[0].pan - before[-1].pan <= 21
-    assert 0 <= held[0].zoom - before[-1].zoom <= 4 < held[-1].zoom - held[0].zoom
+    assert 0 <= held[0].zoom - before[-1].zoom <= 4
     assert held[-1].light == (255, 255)
-    assert after[-1].pan > held[0].pan
+    assert after[-1].pan > held[0].pan and after[-1].zoom > held[0].zoom
 
 
 @not_implemented

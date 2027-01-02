@@ -11,13 +11,13 @@ The lamp must not start moving by itself when that happens. Sebastian decided on
 ## Terms
 
 - **Centred**: the values of pan and tilt are both known and both in the dead zone (REQ-MOV-01) at the same time. An axis value that VIDX has never received is not centred. A short moment is enough, also between two cycles and also when the stick only passes through the centre.
-- **Hold**: pan and tilt keep their positions, whatever the controller sends.
+- **Hold**: pan, tilt and zoom keep their values, whatever the controller sends.
 - **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter. If VIDX waited as in REQ-SYS-04 before the failed transmission, it begins with the attempt at that transmission, because nothing was to be sent during the wait. Once the control loop has begun, every time of more than 2 s between two successful transmissions is an interruption too, whatever the cause, for example a DMX process that stands still elsewhere.
 
 Precedence over the other specs:
 
 - During controller loss, REQ-STP-01 to REQ-STP-03 and REQ-STP-08 in [002](002-safe-stop.md) take precedence over this spec: the lamp stays still and dark, and centring has no effect.
-- During a hold, this spec takes precedence over the pan and tilt requirements in [001](001-baseline.md) and over the second sentence of REQ-STP-07: a stick held still does not move the lamp.
+- During a hold, this spec takes precedence over the movement and zoom requirements in [001](001-baseline.md) and over the second sentence of REQ-STP-07: a stick held still does not move the lamp.
 - The startup frame (REQ-SYS-03) is sent successfully only once per start. When the adapter is opened again after that, REQ-OUT-01 applies instead.
 - REQ-OUT-03 and REQ-OUT-04 take precedence over REQ-STP-04: without a working DMX output, VIDX ends also after controller loss.
 
@@ -26,18 +26,18 @@ Precedence over the other specs:
 | Id | Requirement | Level |
 | --- | --- | --- |
 | REQ-RST-01 | After every start, VIDX shall hold pan and tilt at their start positions (REQ-MOV-10) until the stick has been centred once. | SIL |
-| REQ-RST-02 | During a hold after a start or an interruption, zoom shall keep following its axis as in REQ-ZOM-01 to REQ-ZOM-06, without centring first. | SIL |
+| REQ-RST-02 | After every start, VIDX shall hold zoom at its start value (REQ-ZOM-07) until the zoom axis value has been known and in the dead zone once. | SIL |
 | REQ-RST-03 | During a hold after a start or an interruption, `light_toggle` shall keep switching the light as in REQ-LGT-02. | SIL |
 | REQ-RST-04 | At start, VIDX shall take the current values of the pan, tilt and zoom axes from the controller, without waiting for the first event. A stick at rest therefore counts as centred without being touched. | SIL |
 
-These apply to every start, because VIDX cannot tell a restart by systemd from a start by hand. Zoom is exempt from centring by Sebastian's decision of 2027-01-02: it shall work right after every start.
+These apply to every start, because VIDX cannot tell a restart by systemd from a start by hand.
 
 ## DMX output failures
 
 | Id | Requirement | Level |
 | --- | --- | --- |
 | REQ-OUT-01 | When a transmission or opening the adapter fails, VIDX shall open the adapter and send again at the latest 0.5 s after the failed attempt, until it succeeds or REQ-OUT-03 applies. Pan, tilt, zoom and light shall continue from the values they had. | SIL |
-| REQ-OUT-02 | After an interruption of more than 2 s, VIDX shall hold pan and tilt at the positions they had before the interruption until the stick has been centred once. Only the axis values from the end of the interruption onwards count, so a stick at rest at that moment is centred at once. | SIL |
+| REQ-OUT-02 | After an interruption of more than 2 s, REQ-RST-01 and REQ-RST-02 shall apply again, with the values that pan, tilt and zoom had before the interruption. Only the axis values from the end of the interruption onwards count, so a stick at rest at that moment is centred at once. | SIL |
 | REQ-OUT-03 | When an interruption has lasted 5 s, VIDX shall end with an exit code other than 0 and 2, at the latest 7 s after the interruption began. This includes an adapter missing at start and a transmission that never returns. It also includes a DMX process that hangs elsewhere after the control loop has begun. | SIL |
 | REQ-OUT-04 | When the DMX process ends for any other reason, including being killed, VIDX shall end with an exit code other than 0 and 2 within 2 s. This also applies after controller loss. | SIL |
 | REQ-OUT-05 | When VIDX ends because of REQ-OUT-03 or REQ-OUT-04, none of its processes shall keep running. | SIL |
