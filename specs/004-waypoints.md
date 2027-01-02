@@ -50,7 +50,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-09 | A press of North, West or right shoulder shall cause at most one action, however long the button is held and whatever mode VIDX enters meanwhile. | Unit |
 | REQ-WPT-10 | After every start, and after a change to Manual or Programming, the left stick shall have no effect until it has been centred once. Manual movement then continues from the held position. | SIL |
 | REQ-WPT-11 | In Programming, the left stick shall move the lamp as specified by REQ-MOV-01 to REQ-MOV-09. | SIL |
-| REQ-WPT-12 | Zoom and light shall follow REQ-ZOM-01 to REQ-ZOM-06 and REQ-LGT-02 in every mode. REQ-RST-02 in 003 applies to zoom after a start. | SIL |
+| REQ-WPT-12 | Zoom and light shall follow REQ-ZOM-01 to REQ-ZOM-06 and REQ-LGT-02 in every mode. REQ-RST-02 and REQ-OUT-02 in 003 apply to zoom after a start and after an interruption. | SIL |
 | REQ-WPT-13 | A button without a function in the current mode shall have no effect. | Unit |
 | REQ-WPT-14 | After the startup frame, VIDX shall begin the control loop as soon as the values of pan and tilt are both known, also when a value is 0. With REQ-RST-04 in 003, they are known at start without an event. This replaces REQ-SYS-04. | SIL |
 | REQ-WPT-15 | In Ready and Selected, the lamp shall hold, whatever the left stick does. | SIL |
@@ -80,7 +80,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-22 | In Selected, East shall begin the approach only if the axis values reported last before the press are centred. Otherwise VIDX shall stay in Selected, and the lamp shall hold. | SIL |
 | REQ-WPT-23 | In Approach, the lamp shall move in a straight line from the held position to the selected endpoint, at the approach speed. | SIL |
 | REQ-WPT-24 | In Approach, East shall stop the movement and enter Ready. | SIL |
-| REQ-WPT-25 | In Approach, every reported pan or tilt axis value outside the dead zone shall stop the movement and enter Ready, also when the stick is back in the dead zone before the next cycle. | SIL |
+| REQ-WPT-25 | From the press of East that begins the approach, every reported pan or tilt axis value outside the dead zone shall stop the movement and enter Ready, also when the stick is back in the dead zone before the next cycle. | SIL |
 | REQ-WPT-26 | In Approach, when the commanded position equals the selected endpoint, VIDX shall enter Playback at this end of the route. | SIL |
 | REQ-WPT-27 | After entering Playback, the lamp shall hold for 1 s, whatever the left stick does, and after that until the stick has been centred once. A stick movement meant to cancel the approach therefore does not start playback. | SIL |
 | REQ-WPT-28 | In Playback, a tilt axis value below `DEAD_ZONE_MIN` (stick up) shall move the lamp along the route towards the end, and a value above `DEAD_ZONE_MAX` (stick down) towards the start. | SIL |
