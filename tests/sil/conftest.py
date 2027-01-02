@@ -111,6 +111,7 @@ def start_vidx(tmp_path):
               initial=None, outage=None, hang_at=None, timeout_at=None,
               late=None):
         """initial: axis code -> value at start. outage: (first failing transmission, seconds).
+        Instead of a number, "light on" means the first transmission that switches the light on.
 
         hang_at, timeout_at: number of the transmission that never returns or times out once.
         late: (seconds until the adapter can be opened, "error" or "not found" until then).

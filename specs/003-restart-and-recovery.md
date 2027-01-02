@@ -43,7 +43,7 @@ These apply to every start, because VIDX cannot tell a restart by systemd from a
 | REQ-OUT-05 | When VIDX ends because of REQ-OUT-03 or REQ-OUT-04, none of its processes shall keep running. | SIL |
 | REQ-OUT-06 | When the controller was lost at least 0.3 s before the end of an interruption, the first transmission after it shall already have the light off, and pan, tilt and zoom shall keep the values they had before the interruption. | SIL |
 
-When a transmission fails, the pan, tilt and zoom values calculated for it also count as the values before the interruption. They are at most one cycle of movement away from the last ones sent. This does not apply to the light.
+When a transmission fails, the pan, tilt, zoom and light values calculated for it count as the values before the interruption. The position is at most one cycle of movement away from the last one sent, and a light press taken in that cycle is not lost. REQ-OUT-06 still switches the light off.
 
 If the DMX process stood still or a transfer was slow without failing, the frame that was already calculated may still be sent once. REQ-OUT-02 and REQ-OUT-06 then apply from the next transmission.
 
@@ -76,7 +76,7 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 
 - **Controller lost during an interruption:** nothing reaches the lamp, so the 0.3 s of spec 002 cannot be met. REQ-OUT-06 applies instead.
 - **Controller missing at a restart:** as today, VIDX sends the startup frame and waits (DEV-03, LOP-12).
-- **Light button pressed during an interruption:** presses count as one press when the output is back (REQ-LGT-02).
+- **Light button pressed during an interruption:** presses after the cycle that failed count as one press when the output is back (REQ-LGT-02).
 - **Stick held at exactly 0 at start:** the control loop does not begin until the value changes (DEV-04, LOP-14). The lamp stands still, which agrees with REQ-RST-01. Zoom and light do not react until then either, which is an exception to REQ-RST-02 and REQ-RST-03 until LOP-14 is resolved.
 - **Adapter lost while VIDX waits as in REQ-SYS-04:** noticed only with the next transmission.
 

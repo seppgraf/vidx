@@ -43,7 +43,9 @@ class uDMXDevice:
             log("outage")
             time.sleep(1)  # the default timeout of pyusb
             raise OSError(110, "Operation timed out")
-        if scenario["outage"] and cls.outage_end is None and cls.sent + 1 == scenario["outage"][0]:
+        reached = [cls.sent + 1, "light on"] if values[7] else [cls.sent + 1]
+        due = scenario["outage"] and scenario["outage"][0] in reached
+        if due and cls.outage_end is None:
             cls.outage_end = time.monotonic() + scenario["outage"][1]
             self.stale = True
             log("outage")

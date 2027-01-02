@@ -220,6 +220,17 @@ def test_presses_during_an_outage_count_as_one(start_vidx, presses):
 
 
 @not_implemented
+@pytest.mark.req("REQ-OUT-01")
+def test_press_taken_in_the_cycle_that_fails_is_not_lost(start_vidx):
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=("light on", 0.5),
+                      events=[*CENTRED, light_button(1, after=0.5), light_button(0)])
+    before, after = around_outage(vidx, 2.0)
+    assert {f.light for f in before} == {(0, 0)}
+    assert len(after) >= 5
+    assert {f.light for f in after} == {(255, 255)}
+
+
+@not_implemented
 @pytest.mark.req("REQ-OUT-06")
 def test_controller_lost_during_an_outage(start_vidx):
     vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 2.0),
