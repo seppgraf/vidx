@@ -9,10 +9,11 @@ from unittest.mock import Mock
 
 import pytest
 
+import dmx_output
 import main
 from dmx import DEFAULT_FIXTURE, FIXTURE_PROFILES, Fixture, MovingHeadState
 from inputs import EvdevSource, create_source
-from shared_state import ControllerState, SharedState
+from shared_state import ControllerState, Flag, SharedState
 
 EV_KEY, EV_ABS = 1, 3
 AXES = {0: "pan", 1: "tilt", 4: "zoom", 5: "aux_axis"}
@@ -104,14 +105,13 @@ def test_command_line_selects_fixture_and_address(monkeypatch, args, address):
     started = []
 
     class Process:
-        def __init__(self, target, args):
+        def __init__(self, target, args, daemon):
             started.append(args)
 
         def start(self): pass
 
-        def join(self): pass
-
     monkeypatch.setattr(main.mp, "Process", Process)
+    monkeypatch.setattr(main, "supervise", lambda *_: None)
     monkeypatch.setattr("sys.argv", ["main.py", *args])
     main.main()
     assert started[1][1] == Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE], address)
@@ -139,7 +139,7 @@ def test_several_presses_in_one_cycle_switch_the_light_once(monkeypatch):
 
     monkeypatch.setattr(main, "sleep", between_cycles)
     with pytest.raises(EndLoop):
-        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), mp.Event())
+        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), Flag(), mp.Value("d", 0))
     dimmer = [call.args[1][7] for call in device.send_multi_value.call_args_list]
     assert dimmer == [0, 0, 255, 255]
 
@@ -157,8 +157,8 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
     class EndLoop(Exception):
         pass
 
-    state, go, locked, controller_lost = SharedState(), mp.Event(), mp.Event(), mp.Event()
-    for name, value in (("pan", 157), ("tilt", 127), ("light_toggle", 1)):
+    state, go, locked, controller_lost = SharedState(), mp.Event(), mp.Event(), Flag()
+    for name, value in (("pan", 127), ("tilt", 127), ("pan", 157), ("light_toggle", 1)):
         state.set(name, value)
     writer = mp.Process(target=_take_the_lock, args=(state, go, locked), daemon=True)
     writer.start()
@@ -204,7 +204,8 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
 
     def run():
         with pytest.raises(EndLoop):
-            main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), controller_lost)
+            main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), controller_lost,
+                             mp.Value("d", 0))
         finished.set()
 
     monkeypatch.setattr(main, "sleep", between_cycles)
@@ -217,3 +218,97 @@ def test_input_process_killed_while_writing_does_not_block_the_dmx_loop(monkeypa
     pan = [f[0] * 256 + f[1] for f in frames]
     assert pan[0] < pan[1] < pan[2] and set(pan[3:]) == {pan[2]}
     assert [f[7] for f in frames] == [255] * 5 + [0] * 3
+
+
+@pytest.mark.req("REQ-RST-01")
+def test_changes_of_one_report_are_written_together():
+    state = SharedState()
+    state.update([("pan", 157), ("tilt", 127)])
+    state.update([("pan", 127), ("tilt", 157), ("light_toggle", 1), ("light_toggle", 0)])
+    assert state.read() == ControllerState(pan=127, tilt=157, light_toggle=1)  # stick_centred is not set
+
+
+@pytest.mark.req("REQ-OUT-02")
+def test_hold_restarted_while_the_state_is_locked_ignores_earlier_centring():
+    state = SharedState()
+    hold = main.CentringHold(state)
+    state.update([("pan", 127), ("tilt", 127), ("zoom", 127)])
+    state.update([("pan", 157), ("zoom", 157)])
+    release, locked = threading.Event(), threading.Event()
+
+    def take_the_lock():
+        with state.array.get_lock():
+            locked.set()
+            release.wait(5)
+
+    thread = threading.Thread(target=take_the_lock)
+    thread.start()
+    assert locked.wait(5)
+    hold.restart()
+    release.set()
+    thread.join()
+    hold.update()
+    assert not hold.stick_free and not hold.zoom_free
+    state.update([("pan", 127), ("zoom", 127)])
+    hold.update()
+    assert hold.stick_free and hold.zoom_free
+
+
+class FakeTime:
+    """Time that passes only in sleep, and a system time that jumps back an hour with every look at it."""
+
+    def __init__(self, monkeypatch):
+        self.now, self.system_time = 1000.0, 1e9
+        for module in (time, main, dmx_output):
+            monkeypatch.setattr(module, "monotonic", lambda: self.now)
+            monkeypatch.setattr(module, "sleep", self.sleep)
+        monkeypatch.setattr(time, "time", self.look_at_system_time)
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def look_at_system_time(self):
+        self.system_time -= 3600
+        return self.system_time
+
+
+@pytest.mark.req("REQ-OUT-02")
+@pytest.mark.parametrize("failures, long", [(0, False), (6, False), (7, True)])
+def test_length_of_an_interruption_does_not_depend_on_the_system_time(monkeypatch, failures, long):
+    clock = FakeTime(monkeypatch)
+    device = Mock()
+    monkeypatch.setitem(sys.modules, "pyudmx",
+                        SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
+    deadline = mp.Value("d", 0)
+    output = dmx_output.DmxOutput(deadline)
+    assert output.send(lambda: [0] * 512) is False
+    device.send_multi_value.side_effect = [OSError("unplugged")] * failures + [512]
+    assert output.send(lambda: [0] * 512) is long  # 0.3 s for each failure
+    assert deadline.value == clock.now + 5
+
+
+@pytest.mark.req("REQ-OUT-02")
+def test_no_step_after_the_dmx_process_stood_still(monkeypatch):
+    class EndLoop(Exception):
+        pass
+
+    state = SharedState()
+    state.update([("pan", 127), ("tilt", 127), ("zoom", 127)])
+    state.update([("pan", 157), ("tilt", 157), ("zoom", 157)])
+    clock = FakeTime(monkeypatch)
+    device = Mock()
+    monkeypatch.setitem(sys.modules, "pyudmx",
+                        SimpleNamespace(pyudmx=SimpleNamespace(uDMXDevice=lambda: device)))
+
+    def between_cycles(seconds):
+        cycles = device.send_multi_value.call_count - 1  # without the startup frame
+        clock.sleep(2.1 if cycles == 3 else seconds)
+        if cycles == 6:
+            raise EndLoop
+
+    monkeypatch.setattr(main, "sleep", between_cycles)
+    with pytest.raises(EndLoop):
+        main.dmx_process(state, Fixture(FIXTURE_PROFILES[DEFAULT_FIXTURE]), Flag(), mp.Value("d", 0))
+    positions = [call.args[1][:6] for call in device.send_multi_value.call_args_list][1:]
+    assert positions[0] != positions[1] != positions[2]
+    assert positions[2:] == [positions[2]] * 4

@@ -7,7 +7,7 @@ import pytest
 
 import main
 from dmx import DEFAULT_FIXTURE, FIXTURE_PROFILES, Fixture, MovingHeadState
-from shared_state import SharedState
+from shared_state import Flag, SharedState
 
 UKING = FIXTURE_PROFILES[DEFAULT_FIXTURE]
 
@@ -46,8 +46,9 @@ def test_dmx_loop_preserves_uking_startup_and_live_output(monkeypatch):
         pass
 
     state = SharedState()
-    for control in ("pan", "tilt", "zoom"):
-        state.set(control, 157)
+    for value in (127, 157):  # centred first, as spec 003 requires before any movement
+        for control in ("pan", "tilt", "zoom"):
+            state.set(control, value)
     state.set("light_toggle", 1)
     device = Mock()
     monkeypatch.setitem(sys.modules, "pyudmx",
@@ -62,7 +63,7 @@ def test_dmx_loop_preserves_uking_startup_and_live_output(monkeypatch):
 
     monkeypatch.setattr(main, "sleep", advance_input)
     with pytest.raises(EndLoop):
-        main.dmx_process(state, Fixture(UKING), mp.Event())
+        main.dmx_process(state, Fixture(UKING), Flag(), mp.Value("d", 0))
 
     sent = [call.args for call in device.send_multi_value.call_args_list]
     assert sent == [

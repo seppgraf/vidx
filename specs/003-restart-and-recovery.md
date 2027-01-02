@@ -1,10 +1,10 @@
 # 003: Restart and recovery
 
-Status: approved when its pull request is merged. Not implemented yet.
+Status: approved with pull request 18 and implemented, except REQ-SRV-01 and REQ-SRV-02. They follow once LOP-37 is settled (LOP-30).
 
 ## Goal
 
-Today a single failed USB transfer ends the DMX output for good, while the service still looks healthy. The lamp is left with the last frame, possibly with the light on (LOP-30 to LOP-34 and LOP-36 in the [list of open points](../docs/open-points.md)). With this spec, VIDX survives short failures of the DMX adapter. After longer ones it ends with an error, and systemd starts it again.
+Before this spec, a single failed USB transfer ended the DMX output for good, while the service still looked healthy. The lamp was left with the last frame, possibly with the light on (LOP-30 to LOP-34 and LOP-36 in the [list of open points](../docs/open-points.md)). With this spec, VIDX survives short failures of the DMX adapter. After longer ones it ends with an error, and systemd starts it again.
 
 A stick that is still deflected must not move the lamp when that happens. Sebastian decided on 2027-01-02: after an automatic restart, the lamp may follow the stick again only after it has been centred. One movement remains: at every start, the startup frame sends the lamp to its start position (see [What this means in practice](#what-this-means-in-practice)).
 
@@ -72,7 +72,7 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 - **Adapter unplugged for a few seconds:** VIDX continues by itself. After more than 2 s, the stick has to be centred before the lamp moves again.
 - **Adapter unplugged for longer:** VIDX keeps restarting about every 10 s until the adapter is back. Then the lamp is dark, and the light has to be switched on again.
 - **VIDX crashes while the adapter still works:** the lamp keeps the last frame, possibly with the light on, until the restart switches it off. That takes up to about 7 s plus the start, or up to about 12 s plus the start if VIDX hangs instead of crashing. If VIDX was started by hand, without systemd, nothing switches the light off.
-- **After every restart the lamp moves to its start position by itself**, with the light off. This is the startup frame (REQ-SYS-03), and centring does not prevent it. The lamp can cross almost half its range, and with an unreliable adapter this repeats at every restart. Whether that stays so is open in LOP-19, which has to be settled before `vidx.service` restarts VIDX (LOP-30).
+- **After every restart the lamp moves to its start position by itself**, with the light off. This is the startup frame (REQ-SYS-03), and centring does not prevent it. The lamp can cross almost half its range, and with an unreliable adapter this repeats at every restart. Sebastian accepted this for now on 2027-01-02. LOP-42 may replace it later.
 
 ## Failure cases
 
@@ -93,10 +93,10 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 
 ## Verification
 
-SIL and unit tests cover all requirements. Those that VIDX does not meet yet are marked as expected failures until the change is implemented. Before release, Sebastian does a test on the real hardware:
+SIL and unit tests cover all requirements. Those for REQ-SRV-01 and REQ-SRV-02 are marked as expected failures until LOP-30. Before release, Sebastian does a test on the real hardware:
 
 1. Hold the stick, unplug the adapter for 3 s and plug it in again. The lamp may move only after the stick was centred.
-2. Unplug the adapter for 30 s with the light on. Note whether the lamp stays lit. After plugging it in, VIDX has to come back by itself, and a held stick must not move the lamp.
+2. Unplug the adapter for 30 s with the light on. Note whether the lamp stays lit. After plugging it in, VIDX has to come back by itself (until LOP-30: after a restart by hand), and a held stick must not move the lamp.
 
 ## Open questions
 

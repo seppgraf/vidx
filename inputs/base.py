@@ -8,4 +8,4 @@ class InputSource(ABC):
 
     @abstractmethod
     def run(self, state):
-        """Blocking loop; translate device events into state.set(control, value)."""
+        """Blocking loop; translate device events into state.update([(control, value), ...])."""
