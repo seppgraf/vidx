@@ -40,7 +40,7 @@ Real time in SIL tests needs a tolerance. Test exact limits of values in unit te
 ## How a test is written
 
 - One behaviour per test. Use `pytest.mark.parametrize` for the classes, and give each case an `id` that names its class, such as `"first value that moves"`. The id appears in the test report and on the dashboard.
-- Mark a test with a requirement only if its cases together cover all of it.
+- Mark a test with each requirement it verifies, also if it covers only a part of it. All tests with the mark together have to cover the whole requirement.
 - Use the lowest level that can prove the requirement. SIL tests are for what needs the whole program.
 - Compare the full result where possible. A check for "has changed" misses a wrong amount.
 - See every new test fail once, before the code exists or with a fault put into the code for a moment.

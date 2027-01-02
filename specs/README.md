@@ -13,7 +13,7 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 - Merging a pull request with a spec approves the spec. Every spec on `main` is therefore approved.
 - A spec that is merged without tests before its implementation has a status line that starts with `Status: Planned`. Its requirements need no test yet. The pull request that implements it changes the status, and CI fails as soon as one of these requirements has a test while the status is still planned.
 
-`uv run python tools/trace.py` shows which requirement has a test. Mark a test with a requirement only if the test covers all of it.
+`uv run python tools/trace.py` shows which requirement has a test. All tests marked with a requirement together have to cover all of it.
 
 | File | Content | Status |
 | --- | --- | --- |

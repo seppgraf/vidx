@@ -77,7 +77,7 @@ BUTTON_CASES = [(-1, 0), (0, 0), (1, 1), (2, 1)]
 ])
 def test_values_are_limited_and_reach_only_their_own_control(name, value, stored):
     state = SharedState()
-    if name not in ("light_toggle", "effect_toggle"):  # a pending press would stay pending
+    if name not in ("light_toggle", "effect_toggle"):  # the value 0 would leave a pending press as it is
         state.set(name, 1 - stored if stored < 2 else 100)  # so that a stored 0 is visible
     state.set(name, value)
     assert state.read() == ControllerState(**{name: stored})
