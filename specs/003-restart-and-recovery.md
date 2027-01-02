@@ -14,6 +14,8 @@ The lamp must not start moving by itself when that happens. Sebastian decided on
 - **Hold**: the named values (pan and tilt, or zoom) stay as they are, whatever the controller sends. The hold of pan and tilt and the hold of zoom begin and end independently of each other.
 - **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter. If VIDX waited as in REQ-SYS-04 before the failed transmission, it begins with the attempt at that transmission, because nothing was to be sent during the wait. Once the control loop has begun, every time of more than 2 s between two successful transmissions is an interruption too, whatever the cause, for example a DMX process that stands still elsewhere.
 
+All times are measured with a clock that never jumps when the system time changes.
+
 Precedence over the other specs:
 
 - During controller loss, REQ-STP-01 to REQ-STP-03 and REQ-STP-08 in [002](002-safe-stop.md) take precedence over this spec: the lamp stays still and dark, and centring has no effect.
