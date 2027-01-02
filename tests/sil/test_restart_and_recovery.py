@@ -253,9 +253,11 @@ def test_controller_lost_during_an_outage(start_vidx):
 
 @not_implemented
 @pytest.mark.req("REQ-OUT-01")
-@pytest.mark.parametrize("how", ["not found", "error"])
-def test_adapter_that_appears_shortly_after_the_start_is_used(start_vidx, how):
-    vidx = start_vidx(events=CENTRED, late=(1.5, how))
+@pytest.mark.parametrize("failure", [
+    {"late": (1.5, "not found")}, {"late": (1.5, "error")}, {"outage": (1, 1.5)},
+], ids=["not found", "error", "startup frame fails"])
+def test_adapter_that_works_only_shortly_after_the_start_is_used(start_vidx, failure):
+    vidx = start_vidx(events=CENTRED, **failure)
     vidx.wait_for(lambda: vidx.records("adapter_open"), "adapter access")
     time.sleep(3)
     frames = vidx.frames()
