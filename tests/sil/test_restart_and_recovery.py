@@ -264,6 +264,21 @@ def test_adapter_that_appears_shortly_after_the_start_is_used(start_vidx, how):
 
 
 @not_implemented
+@pytest.mark.req("REQ-OUT-02")
+def test_centring_before_a_late_adapter_appears_does_not_count(start_vidx):
+    # Centred at the start, deflected at 1 s, adapter from 2.5 s, centred again at 4.5 s
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, late=(2.5, "not found"),
+                      events=[pan(157, after=1.0), pan(CENTRE, after=3.5), pan(157)])
+    vidx.wait_for(lambda: vidx.records("controller_open"), "controller access")
+    time.sleep(6)
+    centred = [e["time"] for e in vidx.records("controller_event") if e["value"] == CENTRE]
+    held = [f.pan for f in vidx.frames()[1:] if f.time < centred[0]]
+    assert len(held) >= 5
+    assert set(held) == {START}
+    assert vidx.frames()[-1].pan > START
+
+
+@not_implemented
 @pytest.mark.req("REQ-OUT-03")
 def test_waiting_for_the_stick_is_not_part_of_an_interruption(start_vidx):
     # Nothing is sent for 6 s because tilt is unknown. Then the first transmission fails.
