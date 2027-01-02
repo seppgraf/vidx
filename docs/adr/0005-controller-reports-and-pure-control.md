@@ -48,7 +48,7 @@ Where the route is saved:
 - The state machine can be tested without waiting, because tests pass the time in.
 - The pipe is limited. With 64 KiB it held 2720 records of 20 bytes, about 11 s of constant change at 250 reports per second. If it is full, the input process waits, Linux drops events and reports that, and the next record says so. Until the loop reads again, a controller loss can also go unnoticed. VIDX ends after 5 s without a transmission anyway (REQ-OUT-03).
 - Lost events (LOP-35) become visible to the control. What the lamp does then is the new requirement REQ-WPT-17, proposed together with this record.
-- The times come from the input process when it has read the report, not from the kernel, whose time stamps can jump with the system time.
+- The times come from the kernel, so a press keeps its real time even if the input process reads it late. By default these time stamps follow the system time and can jump. The input process therefore first switches the device to the monotonic clock (`EVIOCSCLOCKID`). The simulated controller for the SIL tests has to support this.
 - If the storage hangs while VIDX has to end, the saving process can remain. 004 names this as an exception to REQ-OUT-05, to be approved together with this record.
 
 Tried on Linux with Python 3.13: in 300 runs the writing process was killed at a random moment. All 1.86 million records arrived whole and in order, and the reader never waited.

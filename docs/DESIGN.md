@@ -113,9 +113,9 @@ Not implemented yet. This is the design for `specs/004-waypoints.md`, decided in
 
 ### Data
 
-- `ControllerReport`: monotonic time, pan, tilt and zoom (or unknown), the set of held buttons, `events_lost`. It is a complete snapshot, so presses and releases are the differences between two reports.
+- `ControllerReport`: time of the `SYN_REPORT` from the kernel on the monotonic clock, pan, tilt and zoom (or unknown), the set of held buttons, `events_lost`. It is a complete snapshot, so presses and releases are the differences between two reports.
 - The mode, the endpoint, the draft and the running hold times form one immutable value. Going back to an earlier mode means keeping the earlier value.
-- In Approach and Playback, the position is a distance along a `Route`. The approach is a route of two points. The commanded position is the integer part, so it is less than 1 step away from the line (REQ-WPT-32).
+- In Approach and Playback, the position is a distance along a `Route`. The approach is a route of two points. If the lamp is already at the endpoint, no `Route` is built and `LampControl` enters Playback at once (REQ-WPT-26, needs a unit test). The commanded position is the integer part, so it is less than 1 step away from the line (REQ-WPT-32).
 
 ### One cycle
 
@@ -141,7 +141,7 @@ Rules inside `step`:
 
 1. Reports and expiring hold times are handled in the order of their times. Whether the stick was centred when 0.5 s were reached is therefore decided with the values of that moment.
 2. Presses in one report count as simultaneous. An axis value in the same report as a press counts as reported after it.
-3. After that, the lamp moves once for the time since the previous cycle. In Manual and Programming, movement stays per cycle as in 001.
+3. After that, the lamp moves once for the time since the previous cycle. Time before a late transmission does not count, nor does time before the moment that allowed the movement: the start of the approach, or the end of a hold (REQ-WPT-36). In Manual and Programming, movement stays per cycle as in 001.
 4. If the last transmission was more than 0.3 s ago, the rules for a late transmission apply already in `step`.
 
 **Late transmission.** When `sent(at)` comes more than 0.3 s after the previous one, it does not matter when the delay began. `LampControl` then:

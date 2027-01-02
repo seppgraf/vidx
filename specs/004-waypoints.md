@@ -93,7 +93,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-33 | In Playback, the lamp shall stop at the start and at the end, and leave them again when the stick points the other way. | SIL |
 | REQ-WPT-34 | In Approach and Playback, when more than 0.3 s have passed since the last successful DMX transmission, the lamp shall hold. Approach shall change to Ready. Playback shall hold until the stick has been centred once. | Unit |
 | REQ-WPT-35 | Presses of the five buttons made between two successful DMX transmissions that are more than 0.3 s apart shall be ignored in every mode. | Unit |
-| REQ-WPT-36 | In Approach and Playback, the distance covered shall be the speed times the time since the previous cycle. Steps smaller than 1 shall add up. | Unit |
+| REQ-WPT-36 | In Approach and Playback, the distance covered shall be the speed times the time since the previous cycle. Time before the movement was allowed, and time between two successful DMX transmissions more than 0.3 s apart, shall not count, so the lamp never catches up after a pause. Steps smaller than 1 shall add up. | Unit |
 
 ## Settings
 
@@ -146,7 +146,7 @@ The manual is written together with the implementation. This example shows the s
 
 | Id | Requirement | Level |
 | --- | --- | --- |
-| REQ-WPT-50 | VIDX shall write one line to standard output for each of these events: a change of mode, a recorded waypoint with the new number of waypoints, a request to clear, a cleared draft, a selected endpoint, a saved or loaded route with its number of waypoints, and every rejected action or error with its reason. | SIL |
+| REQ-WPT-50 | VIDX shall write one line to standard output for each of these events: a change of mode, a recorded waypoint with the new number of waypoints, a request to clear, a cleared draft, a selected endpoint, a saved or loaded route with its number of waypoints, lost controller events, and every rejected action or error with its reason. | SIL |
 | REQ-WPT-51 | Each line shall be written within 0.3 s of the event, also when the output goes to a file or to the systemd journal. | SIL |
 
 ## Failure cases
