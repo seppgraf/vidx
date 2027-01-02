@@ -91,6 +91,42 @@ Only one fixture is controlled at a time. `uking-zq02356` is the only built-in p
 - **Right Stick**: Controls Zoom
 - **L1 Button (BTN_TL)**: Toggle light on/off
 
+## Running as a systemd service
+
+`vidx.service` starts vidx through `start.sh`. Both expect the repository in `/home/rpidmx/GIT/vidx`, and `start.sh` expects the virtual environment in `/home/rpidmx/python_venv/venv_vidx`. Change the paths in both files if yours differ. The service runs as root.
+
+Install the service once, from the repository directory:
+```bash
+sudo cp vidx.service /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+Stop, start and restart vidx:
+```bash
+sudo systemctl stop vidx
+sudo systemctl start vidx
+sudo systemctl restart vidx
+```
+
+- **Stop**: stopping does not switch the light off, so it can stay on. Switch it off with L1 before you stop or restart vidx.
+- **Start and restart**: the lamp moves to its start position with the light off. Make sure it can move freely.
+- **After a controller loss**: reconnect the controller, then restart vidx.
+
+Start vidx automatically at boot, or turn that off again:
+```bash
+sudo systemctl enable vidx
+sudo systemctl disable vidx
+```
+
+`enable` and `disable` do not start or stop vidx now.
+
+Check the service:
+```bash
+systemctl status vidx
+```
+
+`active (running)` does not guarantee that DMX output works. If the lamp does not react, check the controller and the DMX adapter, then restart vidx.
+
 ## Integration with QLC+
 
 Do not let vidx and QLC+ use the same DMX adapter. vidx writes all 512 channels about ten times a second and sets every channel outside its own fixture to 0, which switches off other fixtures on that adapter.
