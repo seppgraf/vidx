@@ -74,6 +74,7 @@ These points come from the robustness review of 2027-01-01. "Observed" means see
 | LOP-22 | Is the Raspberry Pi in productive use, and which Python version does it run? Needed before the first release. | Medium | Open |
 | LOP-23 | HIL tests need a second Raspberry Pi and a second uDMX adapter. | Medium | Open |
 | LOP-24 | VIDX is under Apache 2.0, but `udmx-pyusb` is under GPLv3. Clarify before publishing a release. | Medium | Open |
-| LOP-25 | Build version 1 of the dashboard with requirements, tests and metrics. | Medium | Open |
+| LOP-25 | Build version 1 of the dashboard with requirements, tests and metrics. | Medium | Done in #14 |
+| LOP-40 | Add metrics for releases, lead time and reviews to the dashboard. | Low | Open |
 | LOP-26 | The automatic review cannot read replies to its comments and may repeat points that were already answered. | Low | Open |
 | LOP-27 | ADR 0002 reconstructs why VIDX uses two processes. Sebastian has to confirm it. | Low | Open |
