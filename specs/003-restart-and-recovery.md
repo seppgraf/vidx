@@ -11,13 +11,13 @@ The lamp must not start moving by itself when that happens. Sebastian decided on
 ## Terms
 
 - **Centred**: the values of pan and tilt are both known and both in the dead zone (REQ-MOV-01) at the same time. An axis value that VIDX has never received is not centred. A short moment is enough, also between two cycles and also when the stick only passes through the centre.
-- **Hold**: pan, tilt and zoom keep their values, whatever the controller sends.
+- **Hold**: the named values (pan and tilt, or zoom) stay as they are, whatever the controller sends. The hold of pan and tilt and the hold of zoom begin and end independently of each other.
 - **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter. If VIDX waited as in REQ-SYS-04 before the failed transmission, it begins with the attempt at that transmission, because nothing was to be sent during the wait. Once the control loop has begun, every time of more than 2 s between two successful transmissions is an interruption too, whatever the cause, for example a DMX process that stands still elsewhere.
 
 Precedence over the other specs:
 
 - During controller loss, REQ-STP-01 to REQ-STP-03 and REQ-STP-08 in [002](002-safe-stop.md) take precedence over this spec: the lamp stays still and dark, and centring has no effect.
-- During a hold, this spec takes precedence over the movement and zoom requirements in [001](001-baseline.md) and over the second sentence of REQ-STP-07: a stick held still does not move the lamp.
+- During a hold of pan and tilt, this spec takes precedence over the movement requirements in [001](001-baseline.md), during a hold of zoom over the zoom requirements there, and during either over the second sentence of REQ-STP-07: a stick held still does not move the lamp.
 - The startup frame (REQ-SYS-03) is sent successfully only once per start. When the adapter is opened again after that, REQ-OUT-01 applies instead.
 - REQ-OUT-03 and REQ-OUT-04 take precedence over REQ-STP-04: without a working DMX output, VIDX ends also after controller loss.
 

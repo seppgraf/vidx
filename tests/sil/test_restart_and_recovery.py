@@ -79,6 +79,16 @@ def test_deflected_zoom_axis_changes_nothing_until_it_was_centred(start_vidx):
     assert frames[-1].zoom > 0
 
 
+@not_implemented
+@pytest.mark.req("REQ-RST-02")
+def test_zoom_does_not_wait_for_the_stick_to_be_centred(start_vidx):
+    vidx = start_vidx(initial={0: 157, 1: CENTRE, 4: CENTRE},
+                      events=[pan(157), tilt(CENTRE), zoom(CENTRE), zoom(157, after=0.3)])
+    frames = vidx.wait_for_frames(12)[1:]
+    assert {(f.pan, f.tilt) for f in frames} == {(START, START)}
+    assert frames[-1].zoom > 0
+
+
 @pytest.mark.req("REQ-RST-03")
 def test_light_can_be_switched_while_the_stick_is_deflected_after_a_start(start_vidx):
     vidx = start_vidx(initial={0: 157, 1: CENTRE},
@@ -117,12 +127,13 @@ def test_output_continues_after_a_short_outage(start_vidx, failure, longest):
 
 
 @not_implemented
-@pytest.mark.req("REQ-RST-01")
+@pytest.mark.req("REQ-RST-01", "REQ-RST-02")
 def test_short_outage_does_not_end_a_hold(start_vidx):
-    vidx = start_vidx(initial={0: 157, 1: CENTRE}, events=[pan(157), tilt(CENTRE)], timeout_at=8)
+    vidx = start_vidx(initial={0: 157, 1: CENTRE, 4: 157},
+                      events=[pan(157), tilt(CENTRE), zoom(157)], timeout_at=8)
     _, after = around_outage(vidx, 2.5)
     assert len(after) >= 5
-    assert {(f.pan, f.tilt) for f in after} == {(START, START)}
+    assert {(f.pan, f.tilt, f.zoom) for f in after} == {(START, START, 0)}
 
 
 @not_implemented
