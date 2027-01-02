@@ -70,6 +70,16 @@ def test_axes_centred_one_after_the_other_do_not_count(start_vidx):
 
 
 @not_implemented
+@pytest.mark.req("REQ-RST-01")
+def test_values_between_two_events_of_one_report_do_not_count(start_vidx):
+    # The stick jumps past the centre. After the pan event alone, both values look centred.
+    vidx = start_vidx(initial={0: 157, 1: CENTRE},
+                      events=[pan(157), tilt(CENTRE), [pan(CENTRE, after=0.5), tilt(157)]])
+    frames = vidx.wait_for_frames(15)
+    assert {(f.pan, f.tilt) for f in frames[1:]} == {(START, START)}
+
+
+@not_implemented
 @pytest.mark.req("REQ-RST-02")
 def test_deflected_zoom_axis_changes_nothing_until_it_was_centred(start_vidx):
     vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: 157},

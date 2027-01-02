@@ -10,7 +10,7 @@ The lamp must not start moving by itself when that happens. Sebastian decided on
 
 ## Terms
 
-- **Centred**: the values of pan and tilt are both known and both in the dead zone (REQ-MOV-01) at the same time. An axis value that VIDX has never received is not centred. A short moment is enough, also between two cycles and also when the stick only passes through the centre.
+- **Centred**: the values of pan and tilt are both known and both in the dead zone (REQ-MOV-01) at the same time. An axis value that VIDX has never received is not centred. Only the values after a complete controller report (`SYN_REPORT`) count, not those between two events of the same report. A short moment is enough, also between two cycles and also when the stick only passes through the centre.
 - **Hold**: the named values (pan and tilt, or zoom) stay as they are, whatever the controller sends. The hold of pan and tilt and the hold of zoom begin and end independently of each other.
 - **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter. If VIDX waited as in REQ-SYS-04 before the failed transmission, it begins with the attempt at that transmission, because nothing was to be sent during the wait. Once the control loop has begun, every time of more than 2 s between two successful transmissions is an interruption too, whatever the cause, for example a DMX process that stands still elsewhere.
 
