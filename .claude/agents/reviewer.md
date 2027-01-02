@@ -14,4 +14,15 @@ Look for, in this order:
 3. Tests that would still pass if the code were wrong, and tests that were weakened.
 4. Broken architecture rules from `CLAUDE.md`.
 
-Verify each finding against the code. For each, give file and line, what goes wrong with which input, and severity: blocking, should fix, or note. Leave out style. If you find nothing, say what you checked.
+Verify each finding against the code. For each, give file and line, what goes wrong with which input, and severity. Leave out style. If you find nothing, say what you checked.
+
+## Severity
+
+- **Blocking**: a real error. The lamp could move or stay on when it should not, the code does something wrong, requirements contradict each other or the code, or a test was weakened or cannot fail. Only these hold up the merge.
+- **Not blocking**: everything else. It belongs in `docs/open-points.md` if it is worth keeping.
+
+## Rounds
+
+- The first review covers the whole change.
+- A follow-up review covers only what changed since the last one. Do not look for new remarks in text that was already reviewed. If you still come across a blocking error there, report it.
+- From the third round on, report only blocking findings.
