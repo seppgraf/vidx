@@ -92,7 +92,7 @@ Not implemented yet. This is the design for `specs/004-waypoints.md`, decided in
 | --- | --- | --- |
 | `shared_state.py` | Control names, value ranges, `ControllerReport`, `ControllerLink` in place of `SharedState` | Standard library only |
 | `control.py` (new) | `LampControl`: modes, holds, movement, zoom, light, draft. No hardware, processes, files or clock | `dmx` (lamp state), `shared_state` (report), `route` (geometry) |
-| `route.py` (new) | `Route`: checked waypoints and positions along them. Reading and writing the route file, `RouteSaver` | Standard library only |
+| `route.py` (new) | `Route`: checked waypoints and positions along them. Reading and writing the route file, `RouteSaver`, body of the saving process | Standard library only |
 | `main.py` | Command line, processes, DMX loop, messages | All of them |
 
 ### Interfaces
@@ -101,14 +101,15 @@ Not implemented yet. This is the design for `specs/004-waypoints.md`, decided in
 | --- | --- |
 | `ControllerLink.update(changes, events_lost=False)` | Input process. Takes all changes of one report and sends one `ControllerReport` if a value changed or events were lost. Limits values as in REQ-STA-01 |
 | `ControllerLink.read()` | DMX process. Returns all waiting reports in order, and never waits |
-| `LampControl.begin(reports, now)` | Called until it returns `True`: pan and tilt are known, and the control loop begins. Buttons held then have to be pressed again |
+| `LampControl.begin(reports, now)` | Called until it returns `True`: pan and tilt are known, and the control loop begins. The five buttons of REQ-WPT-01 have to be pressed again if they are held then. Presses of the light button until then are kept as one press (REQ-LGT-02) |
 | `LampControl.step(reports, now)` | One cycle. Returns the `MovingHeadState` to send |
-| `LampControl.sent(at)` | Called after each successful transmission with its time. Returns the messages to print and, if there is one, the draft to save. Goes back to the mode before the cycle if the transmission came more than 0.3 s after the previous one |
+| `LampControl.sent(at)` | Called after each successful transmission with its time. Returns the messages to print and, if there is one, the draft to save. Handles a late transmission, see below |
 | `LampControl.saved(error)` | The result of a save, `None` for success |
 | `LampControl.controller_lost()` | Holds the lamp with the light off for good. `step` then changes nothing |
 | `Route.at(distance)` | Position after this many steps from the start, limited to both ends |
 | `load_route(path, fixture_name)` | Returns the `Route`, or `None` if there is no file. Raises `ValueError` with the reason if it is not valid. Called once in `main()`, before the processes start |
-| `RouteSaver.start(route)`, `RouteSaver.poll()` | Saves in a daemon thread. `poll` returns the result once and never waits |
+| `RouteSaver.start(route)`, `RouteSaver.poll()` | DMX process. Passes the route to the saving process. `poll` returns the result once and never waits. If the saving process has ended, the result is an error |
+| `save_routes(requests, results, path)` | Body of the saving process, which `main()` starts first and ends with the others |
 
 ### Data
 
@@ -141,13 +142,24 @@ Rules inside `step`:
 1. Reports and expiring hold times are handled in the order of their times. Whether the stick was centred when 0.5 s were reached is therefore decided with the values of that moment.
 2. Presses in one report count as simultaneous. An axis value in the same report as a press counts as reported after it.
 3. After that, the lamp moves once for the time since the previous cycle. In Manual and Programming, movement stays per cycle as in 001.
-4. If the last transmission was more than 0.3 s ago, Approach and Playback hold, and presses since then are ignored.
+4. If the last transmission was more than 0.3 s ago, the rules for a late transmission apply already in `step`.
 
-After an interruption of more than 2 s, `sent` also starts both holds of REQ-OUT-02. `controller_lost` is checked again for every attempt to send, as in 003 (REQ-OUT-06).
+**Late transmission.** When `sent(at)` comes more than 0.3 s after the previous one, it does not matter when the delay began. `LampControl` then:
+
+1. goes back to the mode, draft and hold times from before the cycle, and handles the reports of this cycle again without their presses. Position, zoom and light keep their values.
+2. changes Approach to Ready, and holds Playback until the stick has been centred (REQ-WPT-34).
+3. remembers `at`. Presses of the five buttons up to this time are ignored, also in reports that are read only in later cycles (REQ-WPT-35).
+4. after more than 2 s, also starts both holds of REQ-OUT-02.
+
+For every hold that starts here, centring counts only from the values valid at `at`. Older reports that are still waiting only update the values. A stick that was centred during the interruption and is deflected at its end therefore does not move the lamp.
+
+`controller_lost` is checked again for every attempt to send, as in 003 (REQ-OUT-06).
 
 ### Saving
 
-`RouteSaver` writes a temporary file in the folder of the route file, flushes it to the storage, replaces the route file in one step and then flushes the folder. The save has succeeded once the file is replaced. If only the last flush fails, VIDX prints a warning, because the old content is already gone.
+The saving process writes a temporary file in the folder of the route file, flushes it to the storage, replaces the route file in one step and then flushes the folder. The save has succeeded once the file is replaced. If only the last flush fails, VIDX prints a warning, because the old content is already gone.
+
+The main process starts the saving process before the others and then closes its own copy of the result pipe. The DMX process therefore notices when the saving process has ended, and reports a failed save.
 
 ### Seams for tests
 
@@ -160,8 +172,8 @@ After an interruption of more than 2 s, `sent` also starts both holds of REQ-OUT
 ### Order of work
 
 1. 003 is merged.
-2. One pull request replaces `SharedState` with `ControllerLink` and moves movement and holds into `control.py`. Behaviour stays the same, and the existing SIL tests show it.
-3. One pull request adds waypoints, route file, REQ-WPT-17 and the operating manual.
+2. One pull request replaces `SharedState` with `ControllerLink` and moves movement and holds into `control.py`. Behaviour stays the same, and the existing SIL tests show it. `begin` therefore still waits as in REQ-SYS-04.
+3. One pull request adds waypoints, route file, REQ-WPT-17 and the operating manual, and replaces REQ-SYS-04 with REQ-WPT-14.
 
 Both need a lamp test by Sebastian.
 

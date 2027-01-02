@@ -58,6 +58,7 @@ These points come from the robustness review of 2027-01-01. "Observed" means see
 | LOP-37 | The number in `/dev/input/event4` can change after a reconnect or reboot. Linux also creates a motion sensor device for a PS4 controller, which uses the same axis codes as pan and tilt with a far larger range, so opening it would trigger LOP-09. Find the controller by its name and capabilities instead. | High | Open |
 | LOP-38 | The service runs as root. Use an own user with access to only the controller and the adapter. | Low | Open |
 | LOP-39 | It is not known what happens when the Raspberry Pi itself freezes or loses power: whether its hardware watchdog is on, and what the adapter and the lamp do without new data. Until then the light may stay on. Test it on the real hardware. | High | Open |
+| LOP-51 | When a storage device hangs during the save of a route and the DMX output fails at the same time, systemd can wait several minutes for the saving process before it starts VIDX again ([004](../specs/004-waypoints.md), failure cases). Check whether a shorter `TimeoutStopSec=` in `vidx.service` is enough. | Low | Open |
 
 ## Specification
 
