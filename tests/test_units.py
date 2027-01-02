@@ -20,6 +20,14 @@ KEYS = {304: "action_1", 305: "action_2", 307: "action_3", 308: "action_4",
         310: "light_toggle", 311: "effect_toggle"}
 
 
+def centred_state():
+    """Spec 003 allows movement only after the axes were centred once."""
+    state = SharedState()
+    for name in ("pan", "tilt", "zoom"):
+        state.set(name, 127)
+    return state
+
+
 def run_dmx_loop(monkeypatch, state, waits, on_wait=lambda number: None):
     """Run the DMX loop for a number of waits without real time. Return the frames after the startup frame."""
     class EndLoop(Exception):
@@ -129,8 +137,8 @@ def test_position_stops_at_both_limits():
     pytest.param("tilt", 116, 1, id="tilt, first value below the dead zone"),
 ])
 def test_slowest_movement_adds_up_over_the_cycles(monkeypatch, axis, value, direction):
-    state = SharedState()
-    state.write(ControllerState(**({"pan": 127, "tilt": 127, "zoom": 127} | {axis: value})))
+    state = centred_state()
+    state.set(axis, value)
     frames = run_dmx_loop(monkeypatch, state, waits=10)
     first = 0 if axis == "pan" else 2
     # A deflection of 1 moves 1² × 0.05 + 0.1 = 0.15 per cycle.
@@ -153,8 +161,8 @@ def test_slowest_movement_adds_up_over_the_cycles(monkeypatch, axis, value, dire
     pytest.param(255, 23, id="upper end of the axis"),
 ])
 def test_zoom_step_in_each_class(monkeypatch, value, step):
-    state = SharedState()
-    state.write(ControllerState(pan=127, tilt=127, zoom=255))
+    state = centred_state()
+    state.set("zoom", 255)
 
     def after_four_cycles(number):
         if number == 4:  # zoom is now at 4 × 23, away from both of its limits
