@@ -117,6 +117,15 @@ def test_output_continues_after_a_short_outage(start_vidx, failure, longest):
 
 
 @not_implemented
+@pytest.mark.req("REQ-RST-01")
+def test_short_outage_does_not_end_a_hold(start_vidx):
+    vidx = start_vidx(initial={0: 157, 1: CENTRE}, events=[pan(157), tilt(CENTRE)], timeout_at=8)
+    _, after = around_outage(vidx, 2.5)
+    assert len(after) >= 5
+    assert {(f.pan, f.tilt) for f in after} == {(START, START)}
+
+
+@not_implemented
 @pytest.mark.req("REQ-OUT-02", "REQ-RST-02", "REQ-RST-03")
 def test_stick_has_to_be_centred_again_after_a_long_outage(start_vidx):
     # The outage lasts from about 1 s to 4 s after the start, and the stick is centred at about 6 s.

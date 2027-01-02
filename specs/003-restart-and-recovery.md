@@ -43,6 +43,8 @@ These apply to every start, because VIDX cannot tell a restart by systemd from a
 | REQ-OUT-05 | When VIDX ends because of REQ-OUT-03 or REQ-OUT-04, none of its processes shall keep running. | SIL |
 | REQ-OUT-06 | When the controller was lost at least 0.3 s before the end of an interruption, the first transmission after it shall already have the light off, and pan, tilt and zoom shall keep the values they had before the interruption. | SIL |
 
+If the DMX process stood still or a transfer was slow without failing, the frame that was already calculated may still be sent once. REQ-OUT-02 and REQ-OUT-06 then apply from the next transmission.
+
 The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 lets VIDX survive one such timeout without centring.
 
 ## Service
