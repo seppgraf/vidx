@@ -17,5 +17,6 @@ These files say what VIDX does. Code, tests and reviews refer to them.
 | --- | --- | --- |
 | [001-baseline.md](001-baseline.md) | Behaviour of the code at commit `479ea75` | Approved with pull request 7 |
 | [002-safe-stop.md](002-safe-stop.md) | Lamp stands still and goes dark when the controller is lost | Approved with pull request 9 |
+| [003-restart-and-recovery.md](003-restart-and-recovery.md) | VIDX recovers from DMX failures, and the lamp moves only after the stick was centred | Not implemented yet |
 
 New specs start from [template.md](template.md).

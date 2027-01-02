@@ -1,0 +1,89 @@
+# 003: Restart and recovery
+
+Status: approved when its pull request is merged. Not implemented yet.
+
+## Goal
+
+Today a single failed USB transfer ends the DMX output for good, while the service still looks healthy. The lamp is left with the last frame, possibly with the light on (LOP-30 to LOP-34 and LOP-36 in the [list of open points](../docs/open-points.md)). With this spec, VIDX survives short failures of the DMX adapter. After longer ones it ends with an error, and systemd starts it again.
+
+The lamp must not start moving by itself when that happens. Sebastian decided on 2027-01-02: after an automatic restart, it may move again only after the stick has been centred.
+
+## Terms
+
+- **Centred**: the values of pan and tilt are both known and both in the dead zone (REQ-MOV-01) at the same time. An axis value that VIDX has never received is not centred. A short moment is enough, also between two cycles and also when the stick only passes through the centre.
+- **Hold**: pan, tilt and zoom keep their values, whatever the controller sends.
+- **Interruption**: the time from the last successful DMX transmission before a failed or hanging one to the next successful one. Without an earlier success, it begins when VIDX first tries to open the adapter.
+
+Spec [002](002-safe-stop.md) takes precedence over this one: after controller loss, centring has no effect.
+
+## Movement after a start
+
+| Id | Requirement | Level |
+| --- | --- | --- |
+| REQ-RST-01 | After every start, VIDX shall hold pan and tilt at their start positions (REQ-MOV-10) until the stick has been centred once. | SIL |
+| REQ-RST-02 | After every start, VIDX shall hold zoom at its start value (REQ-ZOM-07) until the zoom axis value has been known and in the dead zone once. | SIL |
+| REQ-RST-03 | During a hold after a start or an interruption, `light_toggle` shall keep switching the light as in REQ-LGT-02. | SIL |
+| REQ-RST-04 | At start, VIDX shall take the current values of the pan, tilt and zoom axes from the controller, without waiting for the first event. A stick at rest therefore counts as centred without being touched. | SIL |
+
+These apply to every start, because VIDX cannot tell a restart by systemd from a start by hand.
+
+## DMX output failures
+
+| Id | Requirement | Level |
+| --- | --- | --- |
+| REQ-OUT-01 | When a transmission fails, VIDX shall open the adapter again and repeat the transmission, at least every 0.5 s, until it succeeds or REQ-OUT-03 applies. Pan, tilt, zoom and light shall continue from the values they had. | SIL |
+| REQ-OUT-02 | After an interruption of more than 1 s, REQ-RST-01 and REQ-RST-02 shall apply again, with the values that pan, tilt and zoom had before the interruption. Only the axis values from the end of the interruption onwards count, so a stick at rest at that moment is centred at once. | SIL |
+| REQ-OUT-03 | When an interruption has lasted 5 s, VIDX shall end with an exit code other than 0, at the latest 7 s after the interruption began. This includes an adapter missing at start and a transmission that never returns. | SIL |
+| REQ-OUT-04 | When the DMX process ends for any other reason, including being killed, VIDX shall end with an exit code other than 0 within 2 s. This also applies after controller loss. | SIL |
+| REQ-OUT-05 | When VIDX ends because of REQ-OUT-03 or REQ-OUT-04, none of its processes shall keep running. | SIL |
+
+Waiting for pan and tilt as in REQ-SYS-04 is not an interruption, because nothing is to be sent then.
+
+## Service
+
+| Id | Requirement | Level |
+| --- | --- | --- |
+| REQ-SRV-01 | `vidx.service` shall tell systemd to start VIDX again 5 s after it ended with an error, without limiting the number of attempts. | Unit |
+| REQ-SRV-02 | `vidx.service` shall tell systemd not to start VIDX again after exit code 2 (REQ-SYS-02), because invalid arguments stay invalid. | Unit |
+| REQ-SRV-03 | VIDX shall print the messages below as soon as the event occurs, also when the output goes to the systemd journal. | SIL |
+
+| Event | The line contains |
+| --- | --- |
+| An interruption begins | `DMX output interrupted` |
+| An interruption ends | `DMX output restored` |
+| The stick is not centred after a start or an interruption, so a hold begins | `Waiting for the stick to be centred` |
+| The stick was centred, and the hold of pan and tilt ends | `Movement enabled` |
+| VIDX ends because of REQ-OUT-03 or REQ-OUT-04 | `Ending:` and the reason |
+
+## What this means in practice
+
+- **Adapter unplugged for a few seconds:** VIDX continues by itself. After more than 1 s, the stick has to be centred before the lamp moves again.
+- **Adapter unplugged for longer:** VIDX keeps restarting about every 10 s until the adapter is back. Then the lamp is dark, and the light has to be switched on again.
+- **After every restart the lamp moves to its start position by itself**, with the light off. This is the startup frame (REQ-SYS-03, LOP-19), and centring does not prevent it.
+
+## Failure cases
+
+- **Controller lost during an interruption:** nothing reaches the lamp, so the 0.3 s of spec 002 cannot be met. The first transmission after the interruption has the light off and the held position.
+- **Controller missing at a restart:** as today, VIDX sends the startup frame and waits (DEV-03, LOP-12).
+- **Light button pressed during an interruption:** presses count as one press when the output is back (REQ-LGT-02).
+- **Stick held at exactly 0 at start:** the control loop does not begin until the value changes (DEV-04, LOP-14). The lamp stands still, which agrees with REQ-RST-01.
+- **Adapter lost while VIDX waits as in REQ-SYS-04:** noticed only with the next transmission.
+
+## Not covered
+
+- Reconnecting after a controller loss (LOP-06). VIDX keeps running then, so systemd does not restart it.
+- An orderly shutdown, and a main process that is terminated alone (LOP-08, DEV-06).
+- Finding the right controller (LOP-09, LOP-37) and lost events (LOP-35).
+- A Raspberry Pi that freezes or loses power (LOP-39).
+- The user that the service runs as (LOP-38).
+
+## Verification
+
+SIL and unit tests cover all requirements. Those that VIDX does not meet yet are marked as expected failures until the change is implemented. Before release, Sebastian does a test on the real hardware:
+
+1. Hold the stick, unplug the adapter for 3 s and plug it in again. The lamp may move only after the stick was centred.
+2. Unplug the adapter for 30 s with the light on. Note whether the lamp stays lit. After plugging it in, VIDX has to come back by itself, and a held stick must not move the lamp.
+
+## Open questions
+
+None.

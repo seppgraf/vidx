@@ -1,0 +1,171 @@
+"""Behaviour after a start and after DMX failures, from specs/003-restart-and-recovery.md.
+
+The tests marked `not_implemented` fail today. strict=True turns the run red as soon as one passes, so
+that the mark is removed together with the change.
+"""
+
+import os
+import signal
+import time
+from pathlib import Path
+
+import pytest
+from test_baseline import CENTRE, CENTRED, light_button, pan, tilt, zoom
+
+not_implemented = pytest.mark.xfail(strict=True, raises=AssertionError, reason="spec 003 not implemented")
+
+START = 0x7F00
+
+
+def running(pid):
+    """Whether a process exists. One that has ended but was not collected yet does not count."""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        return False
+
+
+def input_pid(vidx):
+    return vidx.records("controller_open")[0]["pid"]
+
+
+def dmx_pid(vidx):
+    return vidx.records("adapter_open")[0]["pid"]
+
+
+def around_outage(vidx, seconds_after):
+    """Return the frames before the outage and those after it, once the time after it has passed."""
+    vidx.wait_for(lambda: vidx.records("outage"), "outage")
+    began = vidx.records("outage")[0]["time"]
+    time.sleep(seconds_after)
+    frames = vidx.frames()
+    return [f for f in frames if f.time < began], [f for f in frames if f.time > began]
+
+
+@not_implemented
+@pytest.mark.req("REQ-RST-01")
+@pytest.mark.parametrize("held, centred", [
+    ((pan(157), tilt(CENTRE)), pan(CENTRE, after=1.0)),
+    ((pan(CENTRE), tilt(157)), tilt(CENTRE, after=1.0)),
+])
+def test_deflected_stick_moves_nothing_until_it_was_centred(start_vidx, held, centred):
+    # The stick is centred only for a moment, much shorter than a cycle.
+    vidx = start_vidx(initial={axis: value for _, _, axis, value in held},
+                      events=[*held, centred, pan(157), tilt(157)])
+    frames = vidx.wait_for_frames(20)
+    assert {(f.pan, f.tilt) for f in frames[1:8]} == {(START, START)}
+    assert frames[-1].pan > START and frames[-1].tilt < START
+
+
+@not_implemented
+@pytest.mark.req("REQ-RST-02")
+def test_deflected_zoom_axis_changes_nothing_until_it_was_centred(start_vidx):
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: 157},
+                      events=[zoom(157), pan(CENTRE), tilt(CENTRE), zoom(CENTRE, after=1.0), zoom(157)])
+    frames = vidx.wait_for_frames(20)
+    assert {f.zoom for f in frames[1:8]} == {0}
+    assert frames[-1].zoom > 0
+
+
+@pytest.mark.req("REQ-RST-03")
+def test_light_can_be_switched_while_the_stick_is_deflected_after_a_start(start_vidx):
+    vidx = start_vidx(initial={0: 157, 1: CENTRE},
+                      events=[pan(157), tilt(CENTRE), light_button(1, after=0.3), light_button(0),
+                              light_button(1, after=0.3), light_button(0)])
+    lights = [f.light for f in vidx.wait_for_frames(12)]
+    assert (255, 255) in lights
+    assert lights[-1] == (0, 0)
+
+
+@not_implemented
+@pytest.mark.req("REQ-RST-04")
+def test_stick_at_rest_counts_as_centred_without_an_event(start_vidx):
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, events=[pan(157, after=0.5), zoom(157)])
+    vidx.wait_for_frames(1)
+    time.sleep(1.5)
+    last = vidx.frames()[-1]
+    assert last.pan > START and last.zoom > 0
+
+
+@not_implemented
+@pytest.mark.req("REQ-OUT-01")
+def test_output_continues_after_a_short_outage(start_vidx):
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 0.2),
+                      events=[*CENTRED, light_button(1), pan(157), tilt(97)])
+    before, after = around_outage(vidx, 1.5)
+    assert len(after) >= 5
+    assert after[0].time - before[-1].time < 1
+    assert 0 <= after[0].pan - before[-1].pan <= 21
+    assert 0 <= after[0].tilt - before[-1].tilt <= 21
+    assert after[0].zoom == before[-1].zoom
+    assert after[-1].pan > after[0].pan  # shorter than 1 s: no centring needed
+    assert {f.light for f in after} == {(255, 255)}
+
+
+@not_implemented
+@pytest.mark.req("REQ-OUT-02", "REQ-RST-03")
+def test_stick_has_to_be_centred_again_after_a_long_outage(start_vidx):
+    # The outage lasts from about 1 s to 3 s after the start, and the stick is centred at 5 s.
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 2.0),
+                      events=[*CENTRED, pan(157), zoom(157), light_button(1, after=3.5), light_button(0),
+                              pan(CENTRE, after=1.5), zoom(CENTRE), pan(157), zoom(157)])
+    before, after = around_outage(vidx, 5.5)
+    assert after
+    held = [f for f in after if f.time < after[0].time + 1.5]
+    assert len({(f.pan, f.tilt, f.zoom) for f in held}) == 1
+    assert 0 <= held[0].pan - before[-1].pan <= 21
+    assert 0 <= held[0].zoom - before[-1].zoom <= 4
+    assert held[-1].light == (255, 255)
+    assert after[-1].pan > held[0].pan and after[-1].zoom > held[0].zoom
+
+
+@not_implemented
+@pytest.mark.req("REQ-OUT-03", "REQ-OUT-05")
+@pytest.mark.parametrize("failure", [{"adapter": False}, {"outage": (5, 60)}, {"hang_at": 5}],
+                         ids=["missing at start", "lost", "hanging"])
+def test_program_ends_with_an_error_after_5_s_without_output(start_vidx, failure):
+    vidx = start_vidx(events=CENTRED, **failure)
+    vidx.wait_for(lambda: vidx.records("controller_open") and vidx.records("adapter_open"), "start")
+    if "adapter" not in failure:
+        vidx.wait_for_frames(4)
+    code = vidx.exit_code(timeout=8)
+    ended = time.monotonic()
+    assert code not in (None, 0)
+    last = vidx.frames()[-1].time if vidx.frames() else vidx.records("adapter_open")[0]["time"]
+    assert 4.9 <= ended - last <= 7.1
+    assert not running(input_pid(vidx)) and not running(dmx_pid(vidx))
+
+
+@not_implemented
+@pytest.mark.req("REQ-OUT-04", "REQ-OUT-05")
+@pytest.mark.parametrize("controller_lost", [False, "device gone"])
+def test_program_ends_with_an_error_when_the_dmx_process_is_killed(start_vidx, controller_lost):
+    vidx = start_vidx(events=CENTRED, controller_lost=controller_lost)
+    vidx.wait_for_frames(5)
+    os.kill(dmx_pid(vidx), signal.SIGKILL)
+    assert vidx.exit_code(timeout=2) not in (None, 0)
+    assert not running(input_pid(vidx))
+
+
+@not_implemented
+@pytest.mark.req("REQ-SRV-03")
+def test_messages_about_an_outage_appear_at_once(start_vidx):
+    vidx = start_vidx(initial={0: 157, 1: CENTRE, 4: CENTRE}, outage=(15, 2.0),
+                      events=[pan(157), tilt(CENTRE), zoom(CENTRE), pan(CENTRE, after=0.7),
+                              pan(157), pan(CENTRE, after=4.5)])
+    around_outage(vidx, 5.0)
+    assert vidx.exit_code(timeout=0) is None  # so nothing was printed only because the program ended
+    expected = ["Waiting for the stick to be centred", "Movement enabled", "DMX output interrupted",
+                "DMX output restored", "Waiting for the stick to be centred", "Movement enabled"]
+    printed = vidx.output().splitlines()
+    assert [text for line in printed for text in dict.fromkeys(expected) if text in line] == expected
+
+
+@not_implemented
+@pytest.mark.req("REQ-SRV-03")
+def test_reason_is_printed_when_the_program_ends(start_vidx):
+    vidx = start_vidx(events=CENTRED)
+    vidx.wait_for_frames(2)
+    os.kill(dmx_pid(vidx), signal.SIGKILL)
+    vidx.exit_code(timeout=2)
+    assert "Ending:" in vidx.output()

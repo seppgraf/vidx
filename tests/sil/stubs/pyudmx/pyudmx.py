@@ -9,18 +9,33 @@ from sil_log import log
 
 class uDMXDevice:
     Device = None
+    sent = 0  # the counters belong to the adapter, so they survive a new uDMXDevice
+    outage_end = None
 
     def open(self):
         scenario = json.loads(os.environ["VIDX_SIL"])
         time.sleep(scenario["adapter_delay"])
-        if scenario["adapter"]:
-            self.Device = "simulated adapter"
-        log("adapter_open", found=self.Device is not None)
+        cls = uDMXDevice
+        unplugged = cls.outage_end is not None and time.monotonic() < cls.outage_end
+        self.Device = "simulated adapter" if scenario["adapter"] and not unplugged else None
+        self.stale = False
+        log("adapter_open", found=self.Device is not None, pid=os.getpid())
         return self.Device is not None
 
     def send_multi_value(self, channel, values):
         if self.Device is None:
             raise ValueError("No usb device opened")
+        cls, scenario = uDMXDevice, json.loads(os.environ["VIDX_SIL"])
+        if scenario["hang_at"] == cls.sent + 1:
+            log("hang")
+            time.sleep(3600)
+        if scenario["outage"] and cls.outage_end is None and cls.sent + 1 == scenario["outage"][0]:
+            cls.outage_end = time.monotonic() + scenario["outage"][1]
+            self.stale = True
+            log("outage")
+        if self.stale:  # like an unplugged USB device: only opening it again helps
+            raise OSError(19, "No such device (it may have been disconnected)")
+        cls.sent += 1
         log("frame", channel=channel, values=list(values))
         return len(values)
 

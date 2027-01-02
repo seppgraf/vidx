@@ -16,6 +16,9 @@ class InputDevice:
         self.scenario = json.loads(os.environ["VIDX_SIL"])
         log("controller_open", path=path, pid=os.getpid())
 
+    def absinfo(self, axis):
+        return SimpleNamespace(value=self.scenario["initial"].get(str(axis), 0))
+
     def read_loop(self):
         for delay, event_type, code, value in self.scenario["events"]:
             time.sleep(delay)

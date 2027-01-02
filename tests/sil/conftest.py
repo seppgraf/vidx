@@ -19,11 +19,13 @@ class Vidx:
 
     def __init__(self, log_path, args, **scenario):
         self.log_path = log_path
+        self.printed = ""
         self.process = subprocess.Popen(
             [sys.executable, "main.py", *args],
             cwd=ROOT,
             env=os.environ | {"PYTHONPATH": str(STUBS), "VIDX_SIL": json.dumps(scenario),
-                              "VIDX_SIL_LOG": str(log_path)},
+                              "VIDX_SIL_LOG": str(log_path),
+                              "PYTHONUNBUFFERED": ""},  # empty means off, as under systemd
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             start_new_session=True,  # so that kill() also reaches the two child processes
         )
@@ -36,6 +38,23 @@ class Vidx:
 
     def frames(self):
         return [Frame(r) for r in self.records("frame")]
+
+    def output(self):
+        """What the program has printed so far."""
+        os.set_blocking(self.process.stdout.fileno(), False)
+        try:
+            while chunk := os.read(self.process.stdout.fileno(), 65536):
+                self.printed += chunk.decode()
+        except BlockingIOError:
+            pass
+        return self.printed
+
+    def exit_code(self, timeout):
+        """Exit code of the main process, or None if it is still running after the timeout."""
+        try:
+            return self.process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None
 
     def wait_for(self, condition, what, timeout=10):
         deadline = time.monotonic() + timeout
@@ -88,9 +107,12 @@ class Frame:
 def start_vidx(tmp_path):
     running = []
 
-    def start(*args, events=(), controller_lost=False, adapter=True, adapter_delay=0.0):
+    def start(*args, events=(), controller_lost=False, adapter=True, adapter_delay=0.0,
+              initial=None, outage=None, hang_at=None):
+        """initial: axis code -> value at start. outage: (first failing transmission, seconds)."""
         vidx = Vidx(tmp_path / f"{len(running)}.log", args, events=list(events),
-                    controller_lost=controller_lost, adapter=adapter, adapter_delay=adapter_delay)
+                    controller_lost=controller_lost, adapter=adapter, adapter_delay=adapter_delay,
+                    initial=initial or {}, outage=outage, hang_at=hang_at)
         running.append(vidx)
         return vidx
 
