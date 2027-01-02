@@ -6,7 +6,7 @@ Status: approved when its pull request is merged. Not implemented yet.
 
 Today a single failed USB transfer ends the DMX output for good, while the service still looks healthy. The lamp is left with the last frame, possibly with the light on (LOP-30 to LOP-34 and LOP-36 in the [list of open points](../docs/open-points.md)). With this spec, VIDX survives short failures of the DMX adapter. After longer ones it ends with an error, and systemd starts it again.
 
-The lamp must not start moving by itself when that happens. Sebastian decided on 2027-01-02: after an automatic restart, it may move again only after the stick has been centred.
+A stick that is still deflected must not move the lamp when that happens. Sebastian decided on 2027-01-02: after an automatic restart, the lamp may follow the stick again only after it has been centred. One movement remains: at every start, the startup frame sends the lamp to its start position (see [What this means in practice](#what-this-means-in-practice)).
 
 ## Terms
 
@@ -72,7 +72,7 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 - **Adapter unplugged for a few seconds:** VIDX continues by itself. After more than 2 s, the stick has to be centred before the lamp moves again.
 - **Adapter unplugged for longer:** VIDX keeps restarting about every 10 s until the adapter is back. Then the lamp is dark, and the light has to be switched on again.
 - **VIDX crashes while the adapter still works:** the lamp keeps the last frame, possibly with the light on, until the restart switches it off. That takes up to about 7 s plus the start, or up to about 12 s plus the start if VIDX hangs instead of crashing. If VIDX was started by hand, without systemd, nothing switches the light off.
-- **After every restart the lamp moves to its start position by itself**, with the light off. This is the startup frame (REQ-SYS-03, LOP-19), and centring does not prevent it.
+- **After every restart the lamp moves to its start position by itself**, with the light off. This is the startup frame (REQ-SYS-03), and centring does not prevent it. The lamp can cross almost half its range, and with an unreliable adapter this repeats at every restart. Whether that stays so is open in LOP-19, which has to be settled before `vidx.service` restarts VIDX (LOP-30).
 
 ## Failure cases
 

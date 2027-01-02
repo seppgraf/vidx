@@ -44,7 +44,7 @@ These points belong to [002-safe-stop.md](../specs/002-safe-stop.md). LOP-02 to 
 
 ## Operation and recovery
 
-These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 to LOP-33, then LOP-37, then LOP-30, then the rest by priority. LOP-37 comes before LOP-30, because automatic restarts open the controller again without anyone watching.
+These points come from the robustness review of 2027-01-01. "Observed" means seen in the whole program with simulated hardware, on `main` and on pull request 12. LOP-18 is the spec they belong to. Suggested order: LOP-31 to LOP-33, then LOP-37 and LOP-19, then LOP-30, then the rest by priority. LOP-37 and LOP-19 come before LOP-30, because automatic restarts open the controller again and move the lamp to its start position without anyone watching.
 
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ These points come from the robustness review of 2027-01-01. "Observed" means see
 | Id | Point | Priority | Status |
 | --- | --- | --- | --- |
 | LOP-18 | Operation on the Raspberry Pi (`vidx.service`, `start.sh`) is only partly specified: 003 covers the restart after a failure. | Medium | Open |
-| LOP-19 | The lamp moves to its start position when VIDX starts. The spec gives the values but does not name this movement. With 003 it also happens after every automatic restart, with the light off. | Low | Open |
+| LOP-19 | The lamp moves to its start position when VIDX starts. The spec gives the values but does not name this movement. With 003 it also happens after every automatic restart, with the light off and without anyone watching. Sebastian decides before LOP-30 whether this is acceptable. | High | Open |
 | LOP-20 | REQ-INP-05, REQ-STA-02, REQ-STA-04, REQ-STA-05 and REQ-DMX-06 describe internals and fit better in `docs/DESIGN.md`. | Low | Open |
 | LOP-21 | The specs describe axis values and event codes, but not which stick and direction they are on the real controller. | Low | Open |
 

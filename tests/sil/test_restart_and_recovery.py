@@ -192,7 +192,7 @@ def test_only_the_stick_position_after_a_long_outage_counts(start_vidx, axis, de
     before, after = around_outage(vidx, 5.5)
     assert len(after) >= 10
     values = [getattr(f, axis.__name__) for f in before + after]
-    assert values[0] != values[len(before) - 1]  # the axis worked before the outage
+    assert values[1] != values[len(before) - 1]  # the axis worked before the outage
     assert (values[-1] != values[len(before)]) == moves
 
 
