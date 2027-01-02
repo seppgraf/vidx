@@ -37,6 +37,7 @@ STATUS = {"Passed": ("good", "✓"), "Failed": ("bad", "✕"), "No test": ("bad"
 @dataclass
 class Test:
     name: str
+    module: str
     level: str
     status: str
     reason: str
@@ -54,9 +55,10 @@ def read_report(path: Path) -> list[Test]:
         elif skipped is not None:
             status = "Expected failure" if skipped.get("type") == "pytest.xfail" else "Skipped"
             reason = skipped.get("message", "")
-        level = "SIL" if case.get("classname", "").startswith("tests.sil.") else "Unit"
+        module = case.get("classname", "")
+        level = "SIL" if module.startswith("tests.sil.") else "Unit"
         requirements = [p.get("value", "") for p in case.iter("property") if p.get("name") == "req"]
-        tests.append(Test(case.get("name", ""), level, status, reason, requirements, [path.stem]))
+        tests.append(Test(case.get("name", ""), module, level, status, reason, requirements, [path.stem]))
     return tests
 
 
@@ -64,7 +66,7 @@ def merge(reports: list[list[Test]]) -> list[Test]:
     """One entry per test, with its worst result in any environment."""
     merged: dict[tuple[str, str], Test] = {}
     for test in (test for report in reports for test in report):
-        key = (test.level, test.name)
+        key = (test.module, test.name)
         known = merged.get(key)
         if known is None or WORST_FIRST.index(test.status) < WORST_FIRST.index(known.status):
             merged[key] = test

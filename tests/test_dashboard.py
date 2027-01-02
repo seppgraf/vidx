@@ -36,6 +36,14 @@ def test_a_failure_in_one_environment_counts(tmp_path):
         assert (tests["test_a"].status, tests["test_a"].environments) == ("Failed", ["python-3.11"])
 
 
+def test_equal_names_in_different_files_stay_separate(tmp_path):
+    (tmp_path / "local.xml").write_text(REPORT.replace(
+        '"tests.test_units" name="test_d"', '"tests.test_other" name="test_a"'))
+    tests = merge([read_report(tmp_path / "local.xml")])
+    assert [(t.module, t.status) for t in tests if t.name == "test_a"] == [
+        ("tests.test_units", "Passed"), ("tests.test_other", "Skipped")]
+
+
 def test_open_points_are_sorted_and_done_ones_left_out(tmp_path):
     (tmp_path / "lop.md").write_text(
         "| Id | Point | Priority | Status |\n| --- | --- | --- | --- |\n"
