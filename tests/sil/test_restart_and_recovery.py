@@ -150,6 +150,20 @@ def test_only_the_stick_position_after_a_long_outage_counts(start_vidx, events, 
 
 
 @not_implemented
+@pytest.mark.req("REQ-OUT-01")
+@pytest.mark.parametrize("presses", [1, 2])
+def test_presses_during_an_outage_count_as_one(start_vidx, presses):
+    # The outage lasts from about 1 s to 3 s after the start.
+    vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 2.0),
+                      events=[*CENTRED, pan(CENTRE, after=1.7),
+                              *[light_button(1, after=0.1), light_button(0, after=0.1)] * presses])
+    before, after = around_outage(vidx, 3.5)
+    assert before[-1].light == (0, 0)
+    assert len(after) >= 5
+    assert {f.light for f in after[2:]} == {(255, 255)}
+
+
+@not_implemented
 @pytest.mark.req("REQ-OUT-06")
 def test_controller_lost_during_an_outage(start_vidx):
     vidx = start_vidx(initial={0: CENTRE, 1: CENTRE, 4: CENTRE}, outage=(10, 2.0),
@@ -207,6 +221,19 @@ def test_program_ends_with_an_error_after_5_s_without_output(start_vidx, failure
         attempts = [r["time"] for r in vidx.records("adapter_open")]
         assert len(attempts) >= 9
         assert max(b - a for a, b in zip(attempts[1:], attempts[2:], strict=False)) < 0.6
+
+
+@not_implemented
+@pytest.mark.req("REQ-OUT-03", "REQ-OUT-05", "REQ-SRV-03")
+def test_program_ends_with_an_error_when_the_dmx_process_hangs_anywhere(start_vidx):
+    vidx = start_vidx(events=CENTRED)
+    vidx.wait_for_frames(5)
+    os.kill(dmx_pid(vidx), signal.SIGSTOP)
+    last = vidx.frames()[-1].time
+    assert vidx.exit_code(timeout=8) not in (None, 0, 2)
+    assert 4.9 <= time.monotonic() - last <= 7.1
+    assert not running(input_pid(vidx)) and not running(dmx_pid(vidx))
+    assert ENDING.search(vidx.output())
 
 
 @not_implemented
