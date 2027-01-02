@@ -38,7 +38,7 @@ This table is an overview. The requirements below it are binding.
 | Id | Requirement | Level |
 | --- | --- | --- |
 | REQ-WPT-01 | VIDX shall use key codes 304 as South, 305 as East, 307 as North, 308 as West and 311 as right shoulder. | Unit |
-| REQ-WPT-02 | VIDX shall act once on every press of South, East, North and West, in the order of the presses, including presses shorter than a cycle and several presses in one cycle. REQ-WPT-04 and REQ-WPT-35 are the exceptions. | SIL |
+| REQ-WPT-02 | VIDX shall act once on every press of South, East, North and West, in the order of the presses, including presses shorter than a cycle and several presses in one cycle. REQ-WPT-04, REQ-WPT-35 and REQ-WPP-11 are the exceptions. | SIL |
 | REQ-WPT-03 | Repeat events of a held button shall have no effect. | Unit |
 | REQ-WPT-04 | VIDX shall ignore presses of these five buttons made before the control loop begins. | SIL |
 | REQ-WPT-05 | After every start, VIDX shall be in Manual. A saved route shall not cause any movement by itself. | SIL |
@@ -62,7 +62,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPP-03 | In Programming, a second press of North within 5 s of the first shall empty the draft. VIDX stays in Programming, and the saved route does not change. | Unit |
 | REQ-WPP-04 | The first press of North shall only request confirmation. The request shall expire after 5 s, and when East, West or right shoulder is pressed. | Unit |
 | REQ-WPP-05 | In Programming, West shall save a draft with at least two waypoints, as it is at the moment of the press. After a successful save, exactly these waypoints become the saved route, and VIDX enters Ready. | SIL |
-| REQ-WPP-11 | From this press until the save has succeeded or failed, the lamp shall hold, and VIDX shall ignore the five buttons of REQ-WPT-01, including a hold of right shoulder that began in this time. After a failed save, the left stick shall have no effect until it has been centred once. | SIL |
+| REQ-WPP-11 | From this press until the save has succeeded or failed, the lamp shall hold, and VIDX shall ignore the five buttons of REQ-WPT-01, including every hold of right shoulder that began before the save ended. After a failed save, the left stick shall have no effect until it has been centred once. | SIL |
 | REQ-WPP-06 | VIDX shall reject saving a draft with fewer than two waypoints, and stay in Programming with the draft unchanged. | Unit |
 | REQ-WPP-07 | When saving fails, VIDX shall stay in Programming with the draft unchanged. The saved route and its file shall keep their previous content. | SIL |
 | REQ-WPP-08 | In Programming, holding right shoulder for 1 s without a break shall discard the draft and enter Ready. The lamp shall hold, and the saved route does not change. | SIL |
@@ -126,6 +126,7 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 ## Failure cases
 
 - **Controller lost:** the safe stop in [002-safe-stop.md](002-safe-stop.md) applies in every mode and takes precedence over this spec. The lamp holds within 0.3 s, and the light goes off. An unsaved draft is lost with the restart that follows.
+- **Wireless controller goes silent:** until Linux reports the loss, VIDX cannot tell a silent controller from one at rest (REQ-STP-07, LOP-07). In Approach, the lamp then moves on to the endpoint although the stick is at rest, and no button can stop it. At the default speed this takes up to 55 s. In Playback, it moves on to the end of the route if the stick was deflected. See proposal 10.
 - **Restart:** REQ-WPT-05 applies, so the lamp follows the route again only after South, an endpoint and a confirmation. In Manual, the stick moves the lamp only after it has been centred once, as Sebastian decided for LOP-34. REQ-WPT-10 includes this. REQ-RST-01 in the spec for restart and recovery (003, written in parallel) defines it for VIDX without waypoints.
 - **DMX adapter lost:** VIDX can no longer reach the lamp (DEV-02, LOP-32). This spec does not change that.
 - **Control loop delayed:** REQ-WPT-34. After a DMX interruption of more than 1 s, REQ-OUT-02 in 003 applies as well. A loop that hangs completely cannot stop the lamp itself (LOP-33).
@@ -134,7 +135,7 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 ## Changes to existing specs
 
 - REQ-WPT-14 replaces REQ-SYS-04 and settles DEV-04 and the first part of LOP-14. The implementation removes REQ-SYS-04 from 001 and updates DEV-12 and the failure cases of 002, which refer to it.
-- In Ready, Selected, Approach and Playback, this spec takes precedence over the pan and tilt requirements REQ-MOV-04 to REQ-MOV-08. In Manual, 001 applies, with REQ-WPT-10 as the only addition.
+- In Ready, Selected, Approach and Playback, this spec takes precedence over the pan and tilt requirements REQ-MOV-04 to REQ-MOV-08. It also does so in Programming during a save (REQ-WPP-11). In Manual, 001 applies, with REQ-WPT-10 as the only addition.
 - `action_1` to `action_4` and `effect_toggle` get a function, which settles a part of DEV-10 and LOP-17.
 - The shared state keeps only the current level of the action buttons. REQ-WPT-02 needs a different way to pass presses between the processes, and REQ-WPT-25 one to pass short deflections, so the architecture step has to come before the code.
 - Right shoulder is `effect_toggle`, which today stays pending until it is consumed and does not report its release. The 1 s hold needs the release, so REQ-STA-03 and its test will no longer apply to `effect_toggle`.
@@ -148,7 +149,7 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 
 ## Verification
 
-Unit and SIL tests cover the requirements. Before release, Sebastian does a supervised lamp test with unobstructed travel: record and save three waypoints, restart, approach both ends, play in both directions, cancel an approach with East and with the stick, and disconnect the controller during playback. The test also shows whether stick up moves towards the end, and whether the buttons match their names on the real controller (LOP-21).
+Unit and SIL tests cover the requirements. Before release, Sebastian does a supervised lamp test with unobstructed travel: record and save three waypoints, restart, approach both ends, play in both directions, cancel an approach with East and with the stick, and disconnect the controller once during an approach and once during playback. With a wireless controller, also switch it off or carry it out of range during an approach, and measure how long the lamp keeps moving (LOP-07). The test also shows whether stick up moves towards the end, and whether the buttons match their names on the real controller (LOP-21).
 
 The README gets the controls, the route file, the speeds, the permissions the service needs for the route file, and the steps of the lamp test.
 
@@ -167,6 +168,7 @@ Sebastian confirms these by merging, or changes them in the pull request. The fi
 | 7 | Does programming start with the saved route or empty? | Empty. Adding to a saved route is not possible. | REQ-WPT-08 |
 | 8 | Is the light also switched off when the controller is lost on a route? | Yes, as decided for the safe stop. | 002 |
 | 9 | Which default speeds and limits? | 1700 and 3400 steps per second, at most 6900. To be checked in the lamp test. | REQ-WPT-40 to REQ-WPT-42 |
+| 10 | May the lamp finish an approach when a wireless controller goes silent? | Yes, for now: use the feature only with a USB cable until LOP-07 is measured. Holding a button during the approach would help only if its release still arrives. | Failure cases |
 
 ## Open questions
 
