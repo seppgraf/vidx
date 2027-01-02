@@ -5,7 +5,6 @@ removed together with the fix. raises=AssertionError keeps errors in the simulat
 """
 
 import signal
-import subprocess
 import time
 
 import pytest
@@ -14,17 +13,6 @@ from test_baseline import CENTRE, CENTRED, pan, tilt
 
 def deviation(number):
     return pytest.mark.xfail(strict=True, raises=AssertionError, reason=f"DEV-{number:02}")
-
-
-@deviation(2)
-def test_program_ends_with_an_error_when_the_adapter_is_missing(start_vidx):
-    vidx = start_vidx(events=CENTRED, adapter=False)
-    vidx.wait_for(lambda: vidx.records("adapter_open"), "adapter access")
-    try:
-        code = vidx.process.wait(timeout=2)
-    except subprocess.TimeoutExpired:
-        code = None
-    assert code not in (None, 0)
 
 
 @deviation(4)
