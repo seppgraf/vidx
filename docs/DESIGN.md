@@ -8,6 +8,7 @@ How the code is divided and how the parts work together. `ARCHITECTURE.md` cover
 | --- | --- | --- |
 | `main.py` | Command line, starting and supervising the processes, movement calculation, DMX loop | `dmx`, `dmx_output`, `inputs`, `shared_state` |
 | `dmx_output.py` | Opening the adapter, sending, retrying | `pyudmx` (imported in the DMX process) |
+| `messages.py` | Status messages. A broken output stops nothing | Standard library only |
 | `dmx.py` | Lamp state, fixture profiles, 512-channel frame | Standard library only |
 | `shared_state.py` | Control names, value ranges, exchange between processes | Standard library only |
 | `inputs/base.py` | Interface for input sources | Standard library only |
@@ -35,7 +36,7 @@ Dotted arrows are hardware libraries, imported only when the process needs them.
 | `SharedState.set(name, value)` | `update` with a single change |
 | `SharedState.read(timeout)` | Returns a `ControllerState` snapshot taken under one lock. Raises `TimeoutError` if the lock is not free in time |
 | `SharedState.consume(name, timeout)` | Returns whether a toggle was pending and clears it, under one lock. Same timeout |
-| `controller_lost` | `multiprocessing.Event`. The main process sets it once, when the input process has ended. It is never cleared |
+| `controller_lost` | `Flag` from `shared_state`, without a lock, so that a killed process cannot block the others. The main process sets it once, when the input process has ended. It is never cleared |
 | `output_deadline` | Shared time on the monotonic clock, without a lock. `DmxOutput` moves it forward. When it has passed, the main process ends VIDX |
 | `DmxOutput.send(make_frame)` | Returns only after a successful transmission. Calls `make_frame` again for every attempt. Returns whether an interruption of more than 2 s has ended |
 | `DmxOutput.nothing_to_send()` | Called while the DMX process waits on purpose, so that the wait does not count as an interruption |

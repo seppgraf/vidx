@@ -4,6 +4,8 @@ from collections.abc import Callable
 from multiprocessing.sharedctypes import Synchronized
 from time import monotonic, sleep
 
+from messages import say
+
 RETRY_WAIT = 0.3  # seconds from a failed attempt to the next one, at most 0.5 (REQ-OUT-01)
 LONG_INTERRUPTION = 2.0  # seconds after which the stick has to be centred again (REQ-OUT-02)
 OUTPUT_TIMEOUT = 5.0  # seconds without output after which the main process ends VIDX (REQ-OUT-03)
@@ -45,13 +47,13 @@ class DmxOutput:
             except (OSError, ValueError) as error:  # USBError is an OSError, NoBackendError a ValueError
                 self._is_open = False
                 if not failed:
-                    print(f"DMX output interrupted: {error}", flush=True)
+                    say(f"DMX output interrupted: {error}")
                 failed = True
             sleep(RETRY_WAIT)
         before = self.last_success
         self.nothing_to_send()
         if failed:
-            print("DMX output restored", flush=True)
+            say("DMX output restored")
         return self.last_success - before > LONG_INTERRUPTION
 
     def _open(self) -> None:
@@ -60,4 +62,4 @@ class DmxOutput:
         if not self._device.open():
             raise OSError("no uDMX adapter found")
         self._is_open = True
-        print(f"DMX adapter: {self._device.Device!r}", flush=True)
+        say(f"DMX adapter: {self._device.Device!r}")

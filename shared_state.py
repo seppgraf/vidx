@@ -67,6 +67,19 @@ def deserialize(raw):
     return ControllerState(**{n: int(raw[i]) for n, (i, *_r) in SCHEMA.items()})
 
 
+class Flag:
+    """Like multiprocessing.Event, but without a lock that a killed process could keep forever."""
+
+    def __init__(self):
+        self._value = mp.Value(ctypes.c_bool, False, lock=False)
+
+    def set(self):
+        self._value.value = True
+
+    def is_set(self):
+        return self._value.value
+
+
 class SharedState:
     """Typed, lock-protected view over an mp.Array."""
 

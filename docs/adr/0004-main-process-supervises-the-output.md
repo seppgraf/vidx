@@ -26,7 +26,7 @@ For centring:
 Option 3 for the output, option 2 for centring.
 
 - The DMX process retries by itself (`dmx_output.py`). The main process only decides when to give up. It then kills both children, so that none keeps running.
-- The shared time has no lock, because a killed process could keep it. It uses the monotonic clock, which does not jump when the system time changes.
+- The shared time and `controller_lost` have no lock, because a killed process could keep it. `controller_lost` was a `multiprocessing.Event` (ADR 0003), which has one. The time uses the monotonic clock, which does not jump when the system time changes.
 - The input process writes a controller report in one step at `SYN_REPORT`, so the DMX loop never sees half of one.
 
 ## Consequences

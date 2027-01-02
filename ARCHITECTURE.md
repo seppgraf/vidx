@@ -33,7 +33,7 @@ InputSource (inputs/) ── update(changes) ──► shared Array[12] (via Sha
                          Moving-head fixture
 ```
 
-The main process supervises both child processes. When the input process ends for any reason, the main process sets the `controller_lost` event, and the DMX loop then holds the position and switches the light off (`specs/002-safe-stop.md`, ADR 0003).
+The main process supervises both child processes. When the input process ends for any reason, the main process sets the `controller_lost` flag, and the DMX loop then holds the position and switches the light off (`specs/002-safe-stop.md`, ADR 0003).
 
 The DMX process retries a failed transmission every 0.3 s. When it has ended, or has sent nothing for 5 s although it should have, the main process kills both child processes and ends with exit code 1 (`specs/003-restart-and-recovery.md`, ADR 0004). There is no other coordinated shutdown.
 

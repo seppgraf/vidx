@@ -1,3 +1,5 @@
+from messages import say
+
 from .base import InputSource
 
 EV_ABS = 3  # linux/input-event-codes.h
@@ -35,10 +37,10 @@ class EvdevSource(InputSource):
     def run(self, state):
         from evdev import InputDevice  # imported lazily: Linux/hardware only
 
-        print("Input process started", flush=True)
+        say("Input process started")
         device = InputDevice(self.device_path)
-        print(f"Device name: {device.name}", flush=True)
-        print(f"Device info: {device.info}", flush=True)
+        say(f"Device name: {device.name}")
+        say(f"Device info: {device.info}")
 
         # Linux reports only changes, so a stick at rest would stay unknown without this.
         state.update([(control, device.absinfo(code).value) for code, control in ABS_CODES.items()

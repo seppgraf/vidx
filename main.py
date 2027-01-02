@@ -3,14 +3,14 @@ import multiprocessing as mp
 import os
 from multiprocessing.connection import wait
 from multiprocessing.sharedctypes import Synchronized
-from multiprocessing.synchronize import Event
 from time import monotonic, sleep
 from typing import NoReturn
 
 from dmx import DEFAULT_FIXTURE, FIXTURE_PROFILES, Fixture, MovingHeadState
-from dmx_output import OUTPUT_TIMEOUT, DmxOutput
+from dmx_output import LONG_INTERRUPTION, OUTPUT_TIMEOUT, DmxOutput
 from inputs import create_source
-from shared_state import DEAD_ZONE, SharedState
+from messages import say
+from shared_state import DEAD_ZONE, Flag, SharedState
 
 # Seconds the DMX loop waits for the shared state before it skips the movement of one cycle.
 STATE_TIMEOUT = 0.05
@@ -66,9 +66,9 @@ class CentringHold:
         self.zoom_free = self.zoom_free or self._state.consume("zoom_centred", STATE_TIMEOUT)
 
 
-def dmx_process(state: SharedState, fixture: Fixture, controller_lost: Event,
+def dmx_process(state: SharedState, fixture: Fixture, controller_lost: Flag,
                 output_deadline: "Synchronized[float]") -> None:
-    print("DMX process started", flush=True)
+    say("DMX process started")
     initial = MovingHeadState()
     pan = float(initial.pan)
     tilt = float(initial.tilt)
@@ -107,16 +107,18 @@ def dmx_process(state: SharedState, fixture: Fixture, controller_lost: Event,
             except TimeoutError:
                 pass  # hold for this cycle
             else:
-                if hold.stick_free:
+                # After a standstill, output.send has not noticed the long interruption yet.
+                standstill = monotonic() - output.last_success > LONG_INTERRUPTION
+                if hold.stick_free and not standstill:
                     pan = move_axis(pan, axis_distance(snap.pan))
                     tilt = move_axis(tilt, -axis_distance(snap.tilt))
-                if hold.zoom_free:
+                if hold.zoom_free and not standstill:
                     zoom = max(0, min(255, zoom + int(axis_distance(snap.zoom) * 0.2)))
                 if light_pressed:
                     light_on = not light_on
             if hold.stick_free != reported:
                 reported = hold.stick_free
-                print("Movement enabled" if reported else "Waiting for the stick to be centred", flush=True)
+                say("Movement enabled" if reported else "Waiting for the stick to be centred")
 
         if output.send(live_frame):
             hold.restart()
@@ -126,16 +128,16 @@ def dmx_process(state: SharedState, fixture: Fixture, controller_lost: Event,
 
 def end(reason: str, *processes: mp.Process) -> NoReturn:
     """End VIDX with an error, so that systemd can start it again."""
-    print(f"Ending: {reason}", flush=True)
     for process in processes:
         process.kill()
     for process in processes:
         process.join(1)
+    say(f"Ending: {reason}")
     # Not sys.exit: it would wait without limit for a process that is stuck in the USB driver.
     os._exit(1)
 
 
-def supervise(p_input: mp.Process, p_dmx: mp.Process, controller_lost: Event,
+def supervise(p_input: mp.Process, p_dmx: mp.Process, controller_lost: Flag,
               output_deadline: "Synchronized[float]") -> NoReturn:
     """Report a lost controller, and end VIDX when the DMX output has failed."""
     while True:
@@ -143,7 +145,7 @@ def supervise(p_input: mp.Process, p_dmx: mp.Process, controller_lost: Event,
         wait(watched, timeout=max(0.0, min(0.5, output_deadline.value - monotonic())))
         if not controller_lost.is_set() and not p_input.is_alive():  # however it ended, even if killed
             controller_lost.set()
-            print("Controller lost. Restart VIDX to continue.", flush=True)
+            say("Controller lost. Restart VIDX to continue.")
         if not p_dmx.is_alive():
             end(f"the DMX process ended with exit code {p_dmx.exitcode}", p_dmx, p_input)
         if monotonic() > output_deadline.value:
@@ -163,12 +165,13 @@ def main() -> None:
         parser.error(str(error))
 
     shared_state = SharedState()
-    controller_lost = mp.Event()
+    controller_lost = Flag()
     # No lock: a killed process could keep it. A value read while it is written is off by far less than 1 s.
     output_deadline = mp.Value("d", monotonic() + START_TIMEOUT, lock=False)
     source = create_source("evdev")
-    p_input = mp.Process(target=source.run, args=(shared_state,))
-    p_dmx = mp.Process(target=dmx_process, args=(shared_state, fixture, controller_lost, output_deadline))
+    p_input = mp.Process(target=source.run, args=(shared_state,), daemon=True)
+    p_dmx = mp.Process(target=dmx_process, args=(shared_state, fixture, controller_lost, output_deadline),
+                       daemon=True)
 
     p_input.start()
     p_dmx.start()

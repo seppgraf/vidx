@@ -344,3 +344,15 @@ def test_reason_is_printed_when_the_program_ends(start_vidx):
     os.kill(dmx_pid(vidx), signal.SIGKILL)
     vidx.exit_code(timeout=2)
     assert ENDING.search(vidx.output())
+
+
+@pytest.mark.req("REQ-OUT-01", "REQ-OUT-04", "REQ-OUT-05")
+def test_broken_standard_output_changes_nothing(start_vidx):
+    vidx = start_vidx(events=CENTRED, outage=(10, 0.5))
+    vidx.wait_for_frames(2)
+    vidx.process.stdout.close()  # as when `tee` behind start.sh has ended
+    _, after = around_outage(vidx, 1.5)
+    assert len(after) >= 3
+    os.kill(dmx_pid(vidx), signal.SIGKILL)
+    assert vidx.exit_code(timeout=2) not in (None, 0, 2)
+    assert not running(input_pid(vidx))
