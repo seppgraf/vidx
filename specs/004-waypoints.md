@@ -81,7 +81,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-24 | In Approach, East shall stop the movement and enter Ready. | SIL |
 | REQ-WPT-25 | In Approach, every reported pan or tilt axis value outside the dead zone shall stop the movement and enter Ready, also when the stick is back in the dead zone before the next cycle. | SIL |
 | REQ-WPT-26 | In Approach, when the commanded position equals the selected endpoint, VIDX shall enter Playback at this end of the route. | SIL |
-| REQ-WPT-27 | After entering Playback, the lamp shall hold until the stick has been centred once. | SIL |
+| REQ-WPT-27 | After entering Playback, the lamp shall hold for 1 s, whatever the left stick does, and after that until the stick has been centred once. A stick movement meant to cancel the approach therefore does not start playback. | SIL |
 | REQ-WPT-28 | In Playback, a tilt axis value below `DEAD_ZONE_MIN` (stick up) shall move the lamp along the route towards the end, and a value above `DEAD_ZONE_MAX` (stick down) towards the start. | SIL |
 | REQ-WPT-29 | In Playback, the speed shall be the playback speed times the deflection of the tilt axis, divided by the largest possible deflection in that direction (117 up, 118 down). | Unit |
 | REQ-WPT-30 | In Playback, the lamp shall hold while the tilt axis value is in the dead zone. | SIL |
@@ -136,7 +136,7 @@ The manual is written together with the implementation. This example shows the s
 | 5 | Press West | Route saved, Manual |
 | 6 | Which mode follows after saving or discarding a draft? | Manual, because South only ends waypoint mode, and North and West enter it again directly. | REQ-WPP-05, REQ-WPP-08 |
 | 7 | Leave the stick in the centre, press East | The lamp moves slowly to the start |
-| 8 | After it has arrived, push the stick up | The lamp moves along the route towards the end |
+| 8 | Wait 1 s after it has arrived, then push the stick up | The lamp moves along the route towards the end |
 | 9 | Press South | Manual. The stick moves the lamp again once it has been centred |
 
 ## Messages
@@ -153,12 +153,13 @@ The manual is written together with the implementation. This example shows the s
 - **Restart:** REQ-WPT-05 applies, so the lamp follows the route again only after an endpoint was selected and confirmed. In Manual, the stick moves the lamp only after it has been centred once, as Sebastian decided for LOP-34. REQ-WPT-10 includes this. REQ-RST-01 in the spec for restart and recovery (003, written in parallel) defines it for VIDX without waypoints.
 - **DMX adapter lost:** VIDX can no longer reach the lamp (DEV-02, LOP-32). This spec does not change that.
 - **Control loop delayed or DMX output interrupted:** REQ-WPT-34 and REQ-WPT-35. An approach does not continue by itself afterwards. After a longer DMX interruption, REQ-OUT-02 in 003 applies as well. A loop that hangs completely cannot stop the lamp itself (LOP-33).
-- **Lost controller events:** if Linux drops the release of the stick, the lamp keeps moving along the route until the next event, at the latest to its end (LOP-35).
+- **Lost controller events:** if Linux drops the release of the stick, the lamp keeps moving along the route until the next event, at the latest to its end. If it drops the deflection or the press that should cancel an approach, the approach continues until the stick is moved or East is pressed again. If it drops the release of a button, a short press can count as held. LOP-35 covers this and should be resolved before this spec is implemented.
 
 ## Changes to existing specs
 
 - REQ-WPT-14 replaces REQ-SYS-04 and settles DEV-04 and the first part of LOP-14. The implementation removes REQ-SYS-04 from 001 and updates DEV-12 as well as the failure cases of 002 and the text of 003, which refer to it.
-- In Ready, Selected, Approach and Playback, this spec takes precedence over REQ-MOV-01 and REQ-MOV-04 to REQ-MOV-08. In Manual and Programming, 001 applies, with REQ-WPT-10 and REQ-WPP-11 as the only additions.
+- In waypoint mode, this spec takes precedence over REQ-MOV-01 and REQ-MOV-04 to REQ-MOV-08. In Manual and Programming, 001 applies, except while this spec or 003 requires the lamp to hold.
+- REQ-STP-07 in 002 says that a stick held still keeps moving the lamp. This does not apply while this spec requires the lamp to hold. The rest of 002 is not affected.
 - `action_1` to `action_4` and `effect_toggle` get a function, which settles a part of DEV-10 and LOP-17.
 - The shared state keeps only the current level of the action buttons. REQ-WPT-02 needs a different way to pass presses between the processes, and REQ-WPT-25 one to pass short deflections, so the architecture step has to come before the code.
 - Right shoulder is `effect_toggle`, which today stays pending until it is consumed and does not report its release. Holding it for 1 s needs the release, so REQ-STA-03 and its test will no longer apply to `effect_toggle`.

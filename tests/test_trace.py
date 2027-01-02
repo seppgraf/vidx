@@ -35,3 +35,13 @@ def test_strict_demands_a_new_status_once_a_planned_requirement_has_a_test(tmp_p
     (tmp_path / "test_x.py").write_text('@pytest.mark.req("REQ-NEW-01")\ndef test_a(): pass\n')
     assert trace.main() == 1
     assert "REQ-NEW-01 has a test, but its spec still has the status Planned" in capsys.readouterr().err
+
+
+def test_strict_still_demands_tests_for_specs_that_are_not_planned(tmp_path, monkeypatch, capsys):
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "specs" / "a.md").write_text("Status: Planned\n\n| REQ-NEW-01 | Flies. | Unit |\n")
+    (tmp_path / "specs" / "b.md").write_text("Status: approved\n\n| REQ-MOV-01 | Moves. | Unit |\n")
+    monkeypatch.setattr(trace, "ROOT", tmp_path)
+    monkeypatch.setattr("sys.argv", ["trace.py", "--strict"])
+    assert trace.main() == 1
+    assert capsys.readouterr().err == "error: REQ-MOV-01 has no test\n"
