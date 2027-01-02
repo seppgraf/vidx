@@ -79,6 +79,7 @@ This table is an overview. The requirements below it are binding.
 | REQ-WPT-23 | In Approach, the lamp shall move in a straight line from the held position to the selected endpoint, at the approach speed. | SIL |
 | REQ-WPT-24 | In Approach, East shall stop the movement and enter Ready. | SIL |
 | REQ-WPT-25 | In Approach, every reported pan or tilt axis value outside the dead zone shall stop the movement and enter Ready, also when the stick is back in the dead zone before the next cycle. | SIL |
+| REQ-WPT-37 | From 0.3 s after a button press or stick movement that stops an approach or playback at the latest, the commanded pan and tilt position shall be constant. | SIL |
 | REQ-WPT-26 | In Approach, when the commanded position equals the selected endpoint, VIDX shall enter Playback at this end of the route. | SIL |
 | REQ-WPT-27 | After entering Playback, the lamp shall hold until the stick has been centred once. | SIL |
 | REQ-WPT-28 | In Playback, a tilt axis value below `DEAD_ZONE_MIN` (stick up) shall move the lamp along the route towards the end, and a value above `DEAD_ZONE_MAX` (stick down) towards the start. | SIL |
@@ -126,7 +127,7 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 ## Failure cases
 
 - **Controller lost:** the safe stop in [002-safe-stop.md](002-safe-stop.md) applies in every mode and takes precedence over this spec. The lamp holds within 0.3 s, and the light goes off. An unsaved draft is lost with the restart that follows.
-- **Wireless controller goes silent:** until Linux reports the loss, VIDX cannot tell a silent controller from one at rest (REQ-STP-07, LOP-07). In Approach, the lamp then moves on to the endpoint although the stick is at rest, and no button can stop it. At the default speed this takes up to 55 s. In Playback, it moves on to the end of the route if the stick was deflected. See proposal 10.
+- **Wireless controller goes silent:** until Linux reports the loss, VIDX cannot tell a silent controller from one at rest (REQ-STP-07, LOP-07). In Approach, the lamp then moves on to the endpoint although the stick is at rest, and no button can stop it. At the default speed this takes up to 55 s. In Playback, it moves on to the end of the route if the stick was deflected. Sebastian accepted this on 2027-01-02, on the condition that waypoints are used only with a USB cable until LOP-07 is measured.
 - **Restart:** REQ-WPT-05 applies, so the lamp follows the route again only after South, an endpoint and a confirmation. In Manual, the stick moves the lamp only after it has been centred once, as Sebastian decided for LOP-34. REQ-WPT-10 includes this. REQ-RST-01 in the spec for restart and recovery (003, written in parallel) defines it for VIDX without waypoints.
 - **DMX adapter lost:** VIDX can no longer reach the lamp (DEV-02, LOP-32). This spec does not change that.
 - **Control loop delayed:** REQ-WPT-34. After a DMX interruption of more than 1 s, REQ-OUT-02 in 003 applies as well. A loop that hangs completely cannot stop the lamp itself (LOP-33).
@@ -135,7 +136,7 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 ## Changes to existing specs
 
 - REQ-WPT-14 replaces REQ-SYS-04 and settles DEV-04 and the first part of LOP-14. The implementation removes REQ-SYS-04 from 001 and updates DEV-12 and the failure cases of 002, which refer to it.
-- In Ready, Selected, Approach and Playback, this spec takes precedence over the pan and tilt requirements REQ-MOV-04 to REQ-MOV-08. It also does so in Programming during a save (REQ-WPP-11). In Manual, 001 applies, with REQ-WPT-10 as the only addition.
+- In Ready, Selected, Approach and Playback, this spec takes precedence over REQ-MOV-01 and REQ-MOV-04 to REQ-MOV-08. In Manual and Programming, 001 applies, with REQ-WPT-10 and REQ-WPP-11 as the only additions.
 - `action_1` to `action_4` and `effect_toggle` get a function, which settles a part of DEV-10 and LOP-17.
 - The shared state keeps only the current level of the action buttons. REQ-WPT-02 needs a different way to pass presses between the processes, and REQ-WPT-25 one to pass short deflections, so the architecture step has to come before the code.
 - Right shoulder is `effect_toggle`, which today stays pending until it is consumed and does not report its release. The 1 s hold needs the release, so REQ-STA-03 and its test will no longer apply to `effect_toggle`.
@@ -145,13 +146,14 @@ For comparison: in Manual, full deflection moves one axis by at most about 6900 
 - The lamp follows with a delay and has its own top speed, so its real path can cut corners.
 - VIDX knows no obstacles and no shortest way around the pan axis, and it cannot guarantee that the lamp stops at once.
 - The mode is visible only in the messages, not on the controller or the lamp (LOP-50).
+- Waypoints may be used only with a controller on a USB cable until LOP-07 is measured.
 - VIDX has no emergency stop (LOP-10). Keep a way to cut the power of the lamp within reach.
 
 ## Verification
 
 Unit and SIL tests cover the requirements. Before release, Sebastian does a supervised lamp test with unobstructed travel: record and save three waypoints, restart, approach both ends, play in both directions, cancel an approach with East and with the stick, and disconnect the controller once during an approach and once during playback. With a wireless controller, also switch it off or carry it out of range during an approach, and measure how long the lamp keeps moving (LOP-07). The test also shows whether stick up moves towards the end, and whether the buttons match their names on the real controller (LOP-21).
 
-The README gets the controls, the route file, the speeds, the permissions the service needs for the route file, and the steps of the lamp test.
+The README gets the controls, the route file, the speeds, the permissions the service needs for the route file, the restriction to a USB cable, and the steps of the lamp test.
 
 ## Proposals to confirm
 
@@ -168,7 +170,6 @@ Sebastian confirms these by merging, or changes them in the pull request. The fi
 | 7 | Does programming start with the saved route or empty? | Empty. Adding to a saved route is not possible. | REQ-WPT-08 |
 | 8 | Is the light also switched off when the controller is lost on a route? | Yes, as decided for the safe stop. | 002 |
 | 9 | Which default speeds and limits? | 1700 and 3400 steps per second, at most 6900. To be checked in the lamp test. | REQ-WPT-40 to REQ-WPT-42 |
-| 10 | May the lamp finish an approach when a wireless controller goes silent? | Yes, for now: use the feature only with a USB cable until LOP-07 is measured. Holding a button during the approach would help only if its release still arrives. | Failure cases |
 
 ## Open questions
 
