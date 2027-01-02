@@ -359,7 +359,7 @@ def test_messages_about_an_outage_appear_at_once(start_vidx):
     centred = [e["time"] for e in vidx.records("controller_event") if (e["code"], e["value"]) == (0, CENTRE)]
     events = [vidx.frames()[1].time, centred[0], outage, resumed, resumed, centred[1]]
     delays = [when - event for (_, when), event in zip(found, events, strict=True)]
-    assert max(delays) < 0.3, delays
+    assert -0.1 < min(delays) and max(delays) < 0.3, delays
 
 
 @not_implemented
