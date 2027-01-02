@@ -80,4 +80,4 @@ These points come from the robustness review of 2027-01-01. "Observed" means see
 | LOP-40 | Add metrics for releases, lead time and reviews to the dashboard. | Low | Open |
 | LOP-26 | The automatic review cannot read replies to its comments and may repeat points that were already answered. | Low | Open |
 | LOP-27 | ADR 0002 reconstructs why VIDX uses two processes. Sebastian has to confirm it. | Low | Open |
-| LOP-51 | Whether the tests notice a wrong limit was measured once by hand, by putting small faults into the code. Decide whether a tool shall do this regularly, for example `mutmut` once a week. | Low | Open |
+| LOP-53 | Whether the tests notice a wrong limit was measured once by hand, by putting small faults into the code. Decide whether a tool shall do this regularly, for example `mutmut` once a week. | Low | Open |
