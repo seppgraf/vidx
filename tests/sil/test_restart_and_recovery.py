@@ -239,8 +239,9 @@ def test_program_ends_with_an_error_after_5_s_without_output(start_vidx, failure
 
 @not_implemented
 @pytest.mark.req("REQ-OUT-03", "REQ-OUT-05", "REQ-SRV-03")
-def test_program_ends_with_an_error_when_the_dmx_process_hangs_anywhere(start_vidx):
-    vidx = start_vidx(events=CENTRED)
+@pytest.mark.parametrize("controller_lost", [False, "device gone"])
+def test_program_ends_with_an_error_when_the_dmx_process_hangs_anywhere(start_vidx, controller_lost):
+    vidx = start_vidx(events=CENTRED, controller_lost=controller_lost)
     vidx.wait_for_frames(5)
     os.kill(dmx_pid(vidx), signal.SIGSTOP)
     last = vidx.frames()[-1].time

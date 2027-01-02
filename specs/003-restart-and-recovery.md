@@ -73,7 +73,7 @@ The USB library gives up a transfer after 1 s. The limit of 2 s in REQ-OUT-02 le
 - **Controller lost during an interruption:** nothing reaches the lamp, so the 0.3 s of spec 002 cannot be met. REQ-OUT-06 applies instead.
 - **Controller missing at a restart:** as today, VIDX sends the startup frame and waits (DEV-03, LOP-12).
 - **Light button pressed during an interruption:** presses count as one press when the output is back (REQ-LGT-02).
-- **Stick held at exactly 0 at start:** the control loop does not begin until the value changes (DEV-04, LOP-14). The lamp stands still, which agrees with REQ-RST-01.
+- **Stick held at exactly 0 at start:** the control loop does not begin until the value changes (DEV-04, LOP-14). The lamp stands still, which agrees with REQ-RST-01. Zoom and light do not react until then either, which is an exception to REQ-RST-02 and REQ-RST-03 until LOP-14 is resolved.
 - **Adapter lost while VIDX waits as in REQ-SYS-04:** noticed only with the next transmission.
 
 ## Not covered
